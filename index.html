@@ -3,1090 +3,2451 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>Simulador Monte Carlo — Modelo Mandelblatt-Camacaro</title>
-<script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+<meta name="artifact-type" content="tool">
+<meta name="design-style" content="nocturne">
+<title>Desafío Valuatorio: El Método Contributivo</title>
+<link href="https://fonts.googleapis.com/css2?family=EB+Garamond:ital,wght@0,400..700;1,400..600&family=Plus+Jakarta+Sans:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet">
 <style>
-  :root {
-    --bg-color: #EFECE1;
-    --grid-color: #DCD8C9;
-    --dark-blue: #1C456B;
-    --light-blue: #B9CEDB;
-    --rust: #B8623B;
-    --text-main: #333333;
-    --border-color: #C4C0B1;
-    --white: #F9F8F4;
-    --mono: 'JetBrains Mono', 'SF Mono', 'Consolas', monospace;
-    --serif: 'Georgia', 'Times New Roman', serif;
-    --sans: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+:root {
+  color-scheme: dark;
+
+  /* Nocturne adapted to the requested deep midnight navy stage (#050C1A / #0A1128) */
+  --background: #050C1A;
+  --surface-container-low: #0A1128;
+  --surface-container: #101A36;
+  --surface-container-high: #172447;
+
+  /* Text */
+  --on-surface: #F2ECE1;
+  --on-surface-variant: #9EB0CE;
+
+  /* Borders */
+  --outline: #384D73;
+  --outline-variant: #213257;
+
+  /* Accents */
+  --primary: #DFAA5B;
+  --primary-bright: #F4CC7F;
+  --on-primary: #050C1A;
+  --primary-container: #2B2416;
+  --on-primary-container: #F7DFB2;
+  --secondary: #687A99;
+  --tertiary: #7CC4E8;
+  --error: #F27474;
+  --on-error: #1A0606;
+  --error-container: rgba(242, 116, 116, 0.14);
+
+  /* Semantic tokens */
+  --positive: #52D19C;
+  --positive-container: rgba(82, 209, 156, 0.14);
+  --warning: #E5A93B;
+  --warning-container: rgba(229, 169, 59, 0.15);
+  --focus: #DFAA5B;
+
+  /* Data series */
+  --data-1: #DFAA5B;
+  --data-2: #7CC4E8;
+  --data-3: #52D19C;
+  --data-4: #E07A5F;
+  --data-context: #4A5D80;
+
+  /* Fonts */
+  --font-headline: 'EB Garamond', serif;
+  --font-body: 'Plus Jakarta Sans', sans-serif;
+  --font-label: 'JetBrains Mono', monospace;
+
+  /* Shape */
+  --rounded: 0.375rem;
+  --rounded-lg: 0.625rem;
+  --rounded-full: 9999px;
+
+  /* Style effects */
+  --hairline: 1px solid var(--outline-variant);
+  --hairline-strong: 1px solid var(--outline);
+  --panel-highlight: inset 0 1px 0 rgba(242, 236, 225, 0.06);
+  --brass-glow: radial-gradient(circle at 85% 10%, rgba(223, 170, 91, 0.11), transparent 50%);
+  --stage-glow: radial-gradient(ellipse at 50% 0%, rgba(124, 196, 232, 0.10), transparent 65%);
+  --gold-halo: 0 0 28px rgba(223, 170, 91, 0.28);
+  --positive-halo: 0 0 24px rgba(82, 209, 156, 0.22);
+  --dim-overlay: rgba(3, 7, 16, 0.68);
+  --spotlight-cool-1: rgba(124, 196, 232, 0.22);
+  --spotlight-cool-2: rgba(124, 196, 232, 0.02);
+  --spotlight-gold-1: rgba(244, 204, 127, 0.36);
+  --spotlight-gold-2: rgba(223, 170, 91, 0.04);
+  --heading-tracking: -0.015em;
+  --label-tracking: 0.07em;
+  --sky-tint: color-mix(in srgb, var(--tertiary) 12%, transparent);
+  --brass-tint: color-mix(in srgb, var(--primary) 14%, transparent);
+
+  /* Type Scale (Tool) */
+  --display-size: clamp(1.625rem, 1.3rem + 1.2vw, 2.25rem);
+  --headline-size: clamp(1.2rem, 1.05rem + 0.55vw, 1.55rem);
+  --subhead-size: clamp(1.02rem, 0.96rem + 0.25vw, 1.15rem);
+  --body-size: clamp(0.9375rem, 0.9rem + 0.15vw, 1rem);
+  --label-size: 0.75rem;
+
+  /* Spacing scale (4pt base) */
+  --space-xs: 0.25rem;
+  --space-sm: 0.5rem;
+  --space-md: 1rem;
+  --space-lg: 1.5rem;
+  --space-xl: 2.5rem;
+  --space-2xl: 4rem;
+  --space-3xl: 6rem;
+
+  /* Motion */
+  --ease-out: cubic-bezier(0.16, 1, 0.3, 1);
+  --ease-in-out: cubic-bezier(0.65, 0, 0.35, 1);
+  --dur-micro: 140ms;
+  --dur-short: 240ms;
+  --dur-long: 480ms;
+}
+
+/* Base reset */
+*, *::before, *::after { box-sizing: border-box; }
+html, body {
+  overflow-x: clip;
+  margin: 0;
+  padding: 0;
+  background-color: var(--background);
+  color: var(--on-surface);
+  font-family: var(--font-body);
+  font-size: var(--body-size);
+  line-height: 1.5;
+  min-height: 100vh;
+}
+header { position: static !important; }
+button, input, select, textarea { font-family: inherit; }
+
+/* Stage Backdrop & Dynamic SVG Spotlights */
+.stage-backdrop {
+  position: fixed;
+  inset: 0;
+  pointer-events: none;
+  z-index: 0;
+  overflow: hidden;
+  background:
+    var(--stage-glow),
+    linear-gradient(180deg, var(--background) 0%, var(--surface-container-low) 100%);
+}
+
+.spotlights-svg {
+  width: 100%;
+  height: 100%;
+  display: block;
+}
+
+.spotlight-beam {
+  transform-box: fill-box;
+  transform-origin: 50% 0%;
+  transition: opacity var(--dur-long) var(--ease-out);
+}
+
+.beam-left {
+  animation: sweep-left 11s var(--ease-in-out) infinite alternate;
+}
+.beam-center {
+  animation: sweep-center 14s var(--ease-in-out) infinite alternate;
+}
+.beam-right {
+  animation: sweep-right 12s var(--ease-in-out) infinite alternate;
+}
+
+.beam-fill-cool {
+  opacity: 1;
+  transition: opacity var(--dur-long) var(--ease-out);
+}
+.beam-fill-gold {
+  opacity: 0;
+  transition: opacity var(--dur-long) var(--ease-out);
+}
+
+body.stage-correct .beam-fill-cool { opacity: 0.15; }
+body.stage-correct .beam-fill-gold { opacity: 1; }
+
+.dimmer-curtain {
+  position: fixed;
+  inset: 0;
+  background: var(--dim-overlay);
+  pointer-events: none;
+  opacity: 0;
+  z-index: 1;
+  transition: opacity var(--dur-short) var(--ease-out);
+}
+body.stage-dimmed .dimmer-curtain {
+  opacity: 1;
+}
+
+#confetti-canvas {
+  position: fixed;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+  z-index: 25;
+}
+
+/* Main Page Shell */
+.app-shell {
+  position: relative;
+  z-index: 2;
+  max-width: 1200px;
+  margin: 0 auto;
+  padding: var(--space-lg);
+  display: grid;
+  gap: var(--space-lg);
+}
+
+/* Broadcast Header */
+.show-header {
+  background: var(--surface-container-low);
+  background-image: var(--brass-glow);
+  border: var(--hairline);
+  box-shadow: var(--panel-highlight);
+  border-radius: var(--rounded-lg);
+  padding: var(--space-md) var(--space-lg);
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-md);
+}
+
+.brand-block {
+  display: grid;
+  gap: var(--space-xs);
+  min-width: 0;
+}
+
+.deck-brass {
+  font-family: var(--font-label);
+  font-size: var(--label-size);
+  letter-spacing: var(--label-tracking);
+  text-transform: uppercase;
+  color: var(--primary);
+  display: flex;
+  align-items: center;
+  gap: var(--space-sm);
+}
+
+.show-title {
+  margin: 0;
+  font-family: var(--font-headline);
+  font-weight: 500;
+  font-size: var(--display-size);
+  letter-spacing: var(--heading-tracking);
+  line-height: 1.08;
+  color: var(--on-surface);
+}
+.show-title em {
+  font-style: italic;
+  font-weight: 400;
+  color: var(--primary);
+}
+
+/* Golden Odometer Scoreboard */
+.header-telemetry {
+  display: flex;
+  align-items: center;
+  gap: var(--space-md);
+  flex-wrap: wrap;
+}
+
+.odometer-box {
+  background: var(--background);
+  border: 1px solid color-mix(in srgb, var(--primary) 45%, transparent);
+  box-shadow: var(--panel-highlight), var(--gold-halo);
+  border-radius: var(--rounded);
+  padding: var(--space-xs) var(--space-md);
+  display: grid;
+  gap: 2px;
+}
+
+.odometer-label {
+  font-family: var(--font-label);
+  font-size: 0.6875rem;
+  letter-spacing: var(--label-tracking);
+  text-transform: uppercase;
+  color: var(--primary);
+  text-align: right;
+}
+
+.odometer-digits {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  font-family: var(--font-label);
+  font-weight: 600;
+  font-size: clamp(1.25rem, 1.1rem + 0.6vw, 1.65rem);
+  font-variant-numeric: tabular-nums;
+  color: var(--primary-bright);
+  line-height: 1;
+}
+
+.digit-window {
+  position: relative;
+  width: 1.15ch;
+  height: 1.35em;
+  overflow: hidden;
+  background: var(--surface-container-low);
+  border: 1px solid color-mix(in srgb, var(--primary) 28%, transparent);
+  border-radius: 3px;
+  text-align: center;
+}
+
+.digit-strip {
+  display: flex;
+  flex-direction: column;
+  transition: transform 680ms var(--ease-out);
+  will-change: transform;
+}
+
+.digit-cell {
+  height: 1.35em;
+  line-height: 1.35em;
+  display: block;
+}
+
+.odometer-unit {
+  font-size: 0.72rem;
+  letter-spacing: var(--label-tracking);
+  color: var(--on-surface-variant);
+  margin-left: var(--space-xs);
+  align-self: flex-end;
+  padding-bottom: 3px;
+}
+
+/* Primary Grid: Stage + Prize Ladder */
+.page-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 310px;
+  gap: var(--space-lg);
+  align-items: start;
+  padding: 0;
+  max-width: none;
+  margin: 0;
+  overflow: visible;
+}
+.page-grid * { min-width: 0; }
+
+/* Panels */
+.panel {
+  background: var(--surface-container);
+  border: var(--hairline);
+  box-shadow: var(--panel-highlight);
+  border-radius: var(--rounded-lg);
+  padding: var(--space-lg);
+}
+
+.stage-panel {
+  display: grid;
+  gap: var(--space-lg);
+  transition: border-color var(--dur-short) var(--ease-out), box-shadow var(--dur-short) var(--ease-out);
+}
+
+.stage-panel.is-correct {
+  border-color: color-mix(in srgb, var(--primary) 65%, transparent);
+  box-shadow: var(--panel-highlight), var(--gold-halo);
+}
+
+.stage-panel.is-wrong {
+  animation: wrong-shake 420ms var(--ease-out);
+  border-color: color-mix(in srgb, var(--error) 65%, transparent);
+}
+
+/* Welcome Screen */
+.welcome-card {
+  display: grid;
+  gap: var(--space-lg);
+}
+
+.welcome-title {
+  margin: 0;
+  font-family: var(--font-headline);
+  font-size: clamp(1.5rem, 1.25rem + 0.9vw, 2rem);
+  font-weight: 500;
+  line-height: 1.15;
+  color: var(--on-surface);
+}
+
+.welcome-lede {
+  margin: 0;
+  color: var(--on-surface-variant);
+  max-width: 65ch;
+  line-height: 1.6;
+}
+
+.rules-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(210px, 100%), 1fr));
+  gap: var(--space-md);
+}
+
+.rule-tile {
+  background: var(--surface-container-low);
+  border: var(--hairline);
+  border-radius: var(--rounded);
+  padding: var(--space-md);
+  display: grid;
+  gap: var(--space-xs);
+}
+
+.rule-kicker {
+  font-family: var(--font-label);
+  font-size: var(--label-size);
+  letter-spacing: var(--label-tracking);
+  text-transform: uppercase;
+  color: var(--tertiary);
+}
+
+.rule-desc {
+  margin: 0;
+  font-size: 0.9rem;
+  color: var(--on-surface);
+}
+
+.saved-banner {
+  background: var(--primary-container);
+  border: 1px solid color-mix(in srgb, var(--primary) 40%, transparent);
+  border-radius: var(--rounded);
+  padding: var(--space-md);
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-md);
+}
+
+.saved-banner-text {
+  font-size: 0.92rem;
+  color: var(--on-primary-container);
+}
+
+.action-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-md);
+  align-items: center;
+}
+
+/* Buttons */
+.btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-sm);
+  min-height: 46px;
+  padding: var(--space-sm) var(--space-lg);
+  border-radius: var(--rounded);
+  font-family: var(--font-label);
+  font-size: 0.8125rem;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  cursor: pointer;
+  border: 1px solid transparent;
+  transition: background-color var(--dur-micro) var(--ease-out),
+              color var(--dur-micro) var(--ease-out),
+              border-color var(--dur-micro) var(--ease-out),
+              transform var(--dur-micro) var(--ease-out);
+}
+.btn:focus-visible {
+  outline: 2px solid var(--focus);
+  outline-offset: 2px;
+}
+.btn:active:not(:disabled) {
+  transform: translateY(1px);
+}
+.btn:disabled {
+  opacity: 0.42;
+  cursor: not-allowed;
+}
+
+.btn-primary {
+  background: var(--primary);
+  color: var(--on-primary);
+}
+.btn-primary:hover:not(:disabled) {
+  background: var(--primary-bright);
+}
+
+.btn-secondary {
+  background: transparent;
+  border-color: var(--outline);
+  color: var(--on-surface);
+}
+.btn-secondary:hover:not(:disabled) {
+  background: var(--surface-container-high);
+  border-color: var(--tertiary);
+}
+
+.btn-ghost {
+  background: var(--surface-container-low);
+  border-color: var(--outline-variant);
+  color: var(--on-surface-variant);
+  min-height: 44px;
+  padding: var(--space-xs) var(--space-md);
+}
+.btn-ghost:hover:not(:disabled) {
+  color: var(--on-surface);
+  border-color: var(--outline);
+}
+
+/* Question Stage Header: Level Badge + Circular 20s Timer */
+.question-topbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-md);
+  padding-bottom: var(--space-md);
+  border-bottom: var(--hairline);
+}
+
+.level-meta {
+  display: grid;
+  gap: var(--space-xs);
+}
+
+.badge-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-sm);
+}
+
+.level-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  background: var(--sky-tint);
+  color: var(--tertiary);
+  border: 1px solid color-mix(in srgb, var(--tertiary) 35%, transparent);
+  border-radius: var(--rounded);
+  padding: 3px var(--space-sm);
+  font-family: var(--font-label);
+  font-size: var(--label-size);
+  letter-spacing: var(--label-tracking);
+  text-transform: uppercase;
+}
+
+.level-badge.is-gold {
+  background: var(--brass-tint);
+  color: var(--primary-bright);
+  border-color: color-mix(in srgb, var(--primary) 45%, transparent);
+}
+
+.progress-caption {
+  font-family: var(--font-label);
+  font-size: var(--label-size);
+  color: var(--on-surface-variant);
+  letter-spacing: 0.04em;
+}
+
+/* Circular Timer */
+.timer-wrap {
+  position: relative;
+  width: 68px;
+  height: 68px;
+  flex-shrink: 0;
+  display: grid;
+  place-items: center;
+}
+
+.timer-svg {
+  width: 68px;
+  height: 68px;
+  transform: rotate(-90deg);
+}
+
+.timer-track {
+  fill: none;
+  stroke: var(--outline-variant);
+  stroke-width: 5;
+}
+
+.timer-ring {
+  fill: none;
+  stroke: var(--tertiary);
+  stroke-width: 5;
+  stroke-linecap: round;
+  transition: stroke var(--dur-short) var(--ease-out);
+}
+.timer-wrap.is-warning .timer-ring { stroke: var(--warning); }
+.timer-wrap.is-danger .timer-ring { stroke: var(--error); }
+
+.timer-readout {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  font-family: var(--font-label);
+  font-weight: 600;
+  font-size: 1.125rem;
+  font-variant-numeric: tabular-nums;
+  color: var(--on-surface);
+}
+.timer-wrap.is-warning .timer-readout { color: var(--warning); }
+.timer-wrap.is-danger .timer-readout { color: var(--error); }
+
+/* Question Prompt */
+.question-text {
+  margin: 0;
+  font-family: var(--font-headline);
+  font-weight: 500;
+  font-size: clamp(1.35rem, 1.15rem + 0.8vw, 1.75rem);
+  line-height: 1.24;
+  letter-spacing: var(--heading-tracking);
+  color: var(--on-surface);
+}
+
+/* Mathematical Fraction Formatting */
+.math-expr {
+  font-family: var(--font-label);
+  font-size: 0.94em;
+  color: var(--on-surface);
+  display: inline-flex;
+  align-items: center;
+  gap: 0.3em;
+  vertical-align: middle;
+}
+.frac {
+  display: inline-flex;
+  flex-direction: column;
+  align-items: center;
+  vertical-align: middle;
+  margin: 0 0.2em;
+  line-height: 1.15;
+}
+.frac-num {
+  border-bottom: 1px solid currentColor;
+  padding: 0 0.35em 2px;
+}
+.frac-den {
+  padding: 2px 0.35em 0;
+}
+
+/* Lifelines Bar */
+.lifelines-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-sm);
+}
+
+.lifelines-group {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-sm);
+}
+
+.lifeline-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-sm);
+  min-height: 44px;
+  padding: var(--space-xs) var(--space-md);
+  border-radius: var(--rounded);
+  background: var(--surface-container-low);
+  border: 1px solid color-mix(in srgb, var(--primary) 38%, transparent);
+  color: var(--primary-bright);
+  font-family: var(--font-label);
+  font-size: var(--label-size);
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  cursor: pointer;
+  transition: background-color var(--dur-micro) var(--ease-out),
+              border-color var(--dur-micro) var(--ease-out),
+              opacity var(--dur-micro) var(--ease-out);
+}
+.lifeline-btn:hover:not(:disabled) {
+  background: var(--primary-container);
+  border-color: var(--primary);
+}
+.lifeline-btn:focus-visible {
+  outline: 2px solid var(--focus);
+  outline-offset: 2px;
+}
+.lifeline-btn:disabled {
+  opacity: 0.38;
+  border-color: var(--outline-variant);
+  color: var(--on-surface-variant);
+  cursor: not-allowed;
+}
+
+.lifeline-status {
+  font-size: 0.6875rem;
+  opacity: 0.85;
+}
+
+/* Hint Box */
+.hint-callout {
+  background: var(--sky-tint);
+  border: 1px solid color-mix(in srgb, var(--tertiary) 35%, transparent);
+  border-left: 3px solid var(--tertiary);
+  border-radius: var(--rounded);
+  padding: var(--space-md);
+  display: grid;
+  gap: var(--space-xs);
+  animation: fade-slide var(--dur-short) var(--ease-out);
+}
+
+.hint-title {
+  font-family: var(--font-label);
+  font-size: var(--label-size);
+  letter-spacing: var(--label-tracking);
+  text-transform: uppercase;
+  color: var(--tertiary);
+}
+
+.hint-body {
+  margin: 0;
+  font-size: 0.9375rem;
+  color: var(--on-surface);
+}
+
+/* Options Grid */
+.options-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--space-md);
+}
+
+.option-btn {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--space-md);
+  width: 100%;
+  min-height: 64px;
+  padding: var(--space-md);
+  text-align: left;
+  background: var(--surface-container-low);
+  border: var(--hairline-strong);
+  border-radius: var(--rounded);
+  color: var(--on-surface);
+  font-size: 0.95rem;
+  line-height: 1.45;
+  cursor: pointer;
+  transition: background-color var(--dur-micro) var(--ease-out),
+              border-color var(--dur-micro) var(--ease-out),
+              box-shadow var(--dur-micro) var(--ease-out),
+              opacity var(--dur-short) var(--ease-out);
+}
+
+.option-btn:hover:not(:disabled) {
+  background: var(--surface-container-high);
+  border-color: var(--primary);
+}
+.option-btn:focus-visible {
+  outline: 2px solid var(--focus);
+  outline-offset: 2px;
+}
+
+.option-key {
+  flex-shrink: 0;
+  width: 28px;
+  height: 28px;
+  border-radius: var(--rounded);
+  background: var(--surface-container);
+  border: var(--hairline-strong);
+  display: grid;
+  place-items: center;
+  font-family: var(--font-label);
+  font-weight: 600;
+  font-size: 0.8125rem;
+  color: var(--primary);
+  margin-top: 1px;
+}
+
+.option-text {
+  flex: 1;
+  min-width: 0;
+}
+
+.option-btn.is-eliminated {
+  opacity: 0.22;
+  cursor: not-allowed;
+  text-decoration: line-through;
+}
+
+.option-btn.is-correct {
+  background: var(--positive-container);
+  border-color: var(--positive);
+  box-shadow: var(--positive-halo);
+}
+.option-btn.is-correct .option-key {
+  background: var(--positive);
+  border-color: var(--positive);
+  color: var(--on-primary);
+}
+
+.option-btn.is-wrong {
+  background: var(--error-container);
+  border-color: var(--error);
+}
+.option-btn.is-wrong .option-key {
+  background: var(--error);
+  border-color: var(--error);
+  color: var(--on-error);
+}
+
+.option-btn:disabled:not(.is-correct):not(.is-wrong):not(.is-eliminated) {
+  opacity: 0.65;
+  cursor: default;
+}
+
+/* Feedback Panel */
+.feedback-panel {
+  background: var(--background);
+  border: var(--hairline);
+  border-radius: var(--rounded);
+  padding: var(--space-md) var(--space-lg);
+  display: grid;
+  gap: var(--space-md);
+  animation: fade-slide var(--dur-short) var(--ease-out);
+}
+
+.feedback-panel.is-correct {
+  border-left: 4px solid var(--positive);
+}
+.feedback-panel.is-wrong {
+  border-left: 4px solid var(--error);
+}
+
+.feedback-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-sm);
+}
+
+.feedback-verdict {
+  font-family: var(--font-label);
+  font-size: 0.875rem;
+  font-weight: 600;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+}
+.feedback-panel.is-correct .feedback-verdict { color: var(--positive); }
+.feedback-panel.is-wrong .feedback-verdict { color: var(--error); }
+
+.feedback-points {
+  font-family: var(--font-label);
+  font-size: 0.875rem;
+  color: var(--primary-bright);
+}
+
+.feedback-justification {
+  margin: 0;
+  color: var(--on-surface);
+  line-height: 1.6;
+  max-width: 68ch;
+}
+
+.feedback-footer {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-md);
+}
+
+.level-up-note {
+  font-family: var(--font-label);
+  font-size: var(--label-size);
+  color: var(--primary);
+  letter-spacing: 0.04em;
+}
+
+/* Prize / Level Ladder (Aside) */
+.ladder-panel {
+  display: grid;
+  gap: var(--space-md);
+}
+
+.ladder-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-sm);
+  padding-bottom: var(--space-sm);
+  border-bottom: var(--hairline);
+}
+
+.ladder-title {
+  margin: 0;
+  font-family: var(--font-label);
+  font-size: var(--label-size);
+  letter-spacing: var(--label-tracking);
+  text-transform: uppercase;
+  color: var(--primary);
+}
+
+.ladder-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column-reverse;
+  gap: var(--space-sm);
+}
+
+.ladder-rung {
+  background: var(--surface-container-low);
+  border: var(--hairline);
+  border-radius: var(--rounded);
+  padding: var(--space-sm) var(--space-md);
+  display: grid;
+  gap: 6px;
+  transition: background-color var(--dur-short) var(--ease-out),
+              border-color var(--dur-short) var(--ease-out),
+              box-shadow var(--dur-short) var(--ease-out);
+}
+
+.ladder-rung.is-active {
+  background: var(--surface-container-high);
+  border-color: var(--tertiary);
+}
+
+.ladder-rung.is-conquered {
+  background: var(--primary-container);
+  border-color: var(--primary);
+  box-shadow: var(--gold-halo);
+}
+
+.ladder-rung.is-attempted {
+  border-color: var(--outline);
+}
+
+.rung-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-sm);
+}
+
+.rung-level {
+  font-family: var(--font-label);
+  font-size: 0.72rem;
+  letter-spacing: var(--label-tracking);
+  text-transform: uppercase;
+  color: var(--on-surface-variant);
+}
+.ladder-rung.is-active .rung-level { color: var(--tertiary); }
+.ladder-rung.is-conquered .rung-level { color: var(--primary-bright); }
+
+.rung-pts {
+  font-family: var(--font-label);
+  font-size: 0.78rem;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  color: var(--primary);
+}
+
+.rung-name {
+  font-size: 0.9rem;
+  font-weight: 600;
+  color: var(--on-surface);
+}
+
+.rung-pips {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-sm);
+}
+
+.pips-row {
+  display: flex;
+  gap: 6px;
+}
+
+.pip {
+  width: 18px;
+  height: 5px;
+  border-radius: var(--rounded-full);
+  background: var(--outline-variant);
+  transition: background-color var(--dur-short) var(--ease-out);
+}
+.pip.is-hit { background: var(--positive); }
+.pip.is-miss { background: var(--error); }
+.pip.is-current { background: var(--tertiary); }
+
+.rung-status {
+  font-family: var(--font-label);
+  font-size: 0.6875rem;
+  color: var(--on-surface-variant);
+}
+.ladder-rung.is-conquered .rung-status { color: var(--primary-bright); }
+
+.ladder-footnote {
+  margin: 0;
+  font-size: 0.8rem;
+  color: var(--on-surface-variant);
+  line-height: 1.45;
+}
+
+/* Results Screen */
+.results-view {
+  display: grid;
+  gap: var(--space-lg);
+}
+
+.results-hero {
+  background: var(--surface-container-low);
+  background-image: var(--brass-glow);
+  border: 1px solid color-mix(in srgb, var(--primary) 45%, transparent);
+  border-radius: var(--rounded);
+  padding: var(--space-lg);
+  display: grid;
+  gap: var(--space-md);
+}
+
+.results-stats {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(170px, 100%), 1fr));
+  gap: var(--space-md);
+}
+
+.stat-tile {
+  background: var(--background);
+  border: var(--hairline);
+  border-radius: var(--rounded);
+  padding: var(--space-md);
+  display: grid;
+  gap: 4px;
+}
+
+.stat-label {
+  font-family: var(--font-label);
+  font-size: var(--label-size);
+  letter-spacing: var(--label-tracking);
+  text-transform: uppercase;
+  color: var(--on-surface-variant);
+}
+
+.stat-value {
+  font-family: var(--font-headline);
+  font-size: 1.5rem;
+  font-weight: 500;
+  color: var(--on-surface);
+  font-variant-numeric: tabular-nums;
+}
+.stat-value.is-gold { color: var(--primary-bright); }
+.stat-value.is-sky { color: var(--tertiary); }
+
+.summary-section {
+  display: grid;
+  gap: var(--space-md);
+}
+
+.section-heading {
+  margin: 0;
+  font-family: var(--font-headline);
+  font-size: var(--headline-size);
+  font-weight: 500;
+  color: var(--on-surface);
+}
+
+.filter-bar {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-sm);
+}
+
+.review-list {
+  display: grid;
+  gap: var(--space-md);
+}
+
+.review-item {
+  background: var(--surface-container-low);
+  border: var(--hairline);
+  border-radius: var(--rounded);
+  padding: var(--space-md);
+  display: grid;
+  gap: var(--space-xs);
+}
+.review-item.is-hit { border-left: 3px solid var(--positive); }
+.review-item.is-miss { border-left: 3px solid var(--error); }
+
+.review-meta {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: var(--space-sm);
+  font-family: var(--font-label);
+  font-size: var(--label-size);
+  color: var(--on-surface-variant);
+}
+
+.review-question {
+  margin: 0;
+  font-weight: 600;
+  color: var(--on-surface);
+}
+
+.review-answer {
+  margin: 0;
+  font-size: 0.9rem;
+  color: var(--positive);
+}
+
+.review-just {
+  margin: 0;
+  font-size: 0.9rem;
+  color: var(--on-surface-variant);
+  line-height: 1.55;
+}
+
+.source-credit {
+  border-top: var(--hairline);
+  padding-top: var(--space-md);
+  font-size: 0.8125rem;
+  color: var(--on-surface-variant);
+}
+
+/* Animations */
+@keyframes sweep-left {
+  0% { transform: rotate(-18deg); }
+  100% { transform: rotate(10deg); }
+}
+@keyframes sweep-center {
+  0% { transform: rotate(8deg); }
+  100% { transform: rotate(-10deg); }
+}
+@keyframes sweep-right {
+  0% { transform: rotate(18deg); }
+  100% { transform: rotate(-12deg); }
+}
+@keyframes wrong-shake {
+  0%, 100% { transform: translateX(0); }
+  20% { transform: translateX(-7px); }
+  45% { transform: translateX(6px); }
+  70% { transform: translateX(-4px); }
+  85% { transform: translateX(3px); }
+}
+@keyframes fade-slide {
+  from { opacity: 0; transform: translateY(6px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+
+/* Responsive Breakpoints */
+@media (max-width: 900px) {
+  .page-grid {
+    grid-template-columns: 1fr;
   }
-
-  body {
-    margin: 0;
-    padding: 0;
-    color: var(--text-main);
-    background-color: var(--bg-color);
-    background-image: 
-      linear-gradient(var(--grid-color) 1px, transparent 1px),
-      linear-gradient(90deg, var(--grid-color) 1px, transparent 1px);
-    background-size: 20px 20px;
-    font-family: var(--sans);
-  }
-
-  .wrap { max-width: 1400px; margin: 0 auto; padding: 20px; }
-
-  /* TOP BAR - ACCIÓN IMPRIMIR */
-  .top-actions {
-    display: flex;
-    justify-content: flex-end;
-    margin-bottom: 10px;
-  }
-
-  .action-btn {
-    padding: 8px 16px; font-family: var(--sans); font-size: 0.85rem; font-weight: bold;
-    border-radius: 4px; text-decoration: none; cursor: pointer; border: 1px solid var(--border-color);
-    display: inline-flex; align-items: center; gap: 8px; transition: all 0.2s;
-  }
-  .print-btn { background: var(--white); color: var(--dark-blue); }
-  .print-btn:hover { background: #e0e0e0; }
-
-  /* HEADER ESTRUCTURADO TIPO GRID (4 COLUMNAS) */
-  header { 
+  .ladder-list {
     display: grid;
-    grid-template-columns: auto 1fr auto auto;
-    gap: 30px;
-    margin-bottom: 30px; 
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 640px) {
+  .app-shell {
+    padding: var(--space-sm);
+    gap: var(--space-md);
+  }
+  .show-header {
+    padding: var(--space-md);
+  }
+  .panel {
+    padding: var(--space-md);
+  }
+  .options-grid {
+    grid-template-columns: 1fr;
+  }
+  .ladder-list {
+    grid-template-columns: 1fr;
+  }
+  .odometer-box {
+    width: 100%;
+    display: flex;
     align-items: center;
+    justify-content: space-between;
   }
-  
-  .header-left img { height: 110px; object-fit: contain; }
-
-  .header-center { text-align: center; display: flex; flex-direction: column; align-items: center; gap: 12px; }
-  .header-center h1 { font-family: var(--serif); color: var(--dark-blue); font-size: 2.1rem; margin: 0; font-weight: normal; }
-  .header-center p { font-family: var(--serif); max-width: 850px; margin: 0 auto; line-height: 1.5; color: #555; }
-  .donate-btn { background: #0070ba; color: #fff; border-color: #005ea6; padding: 10px 20px; font-size: 0.95rem; }
-  .donate-btn:hover { background: #005ea6; }
-
-  .header-book { text-align: center; }
-  .book-cover { height: 130px; box-shadow: 2px 2px 6px rgba(0,0,0,0.2); border-radius: 2px; background: #fff;}
-  .book-tag {
-    margin-top: 8px; font-family: var(--mono); font-size: 0.7rem;
-    border: 1px solid var(--border-color); padding: 4px 6px;
-    color: #555; background: var(--white);
+  .header-telemetry {
+    width: 100%;
+    justify-content: space-between;
   }
-
-  .header-right img { height: 110px; }
-
-  @media (max-width: 1024px) { 
-    header { grid-template-columns: 1fr; text-align: center; gap: 20px; }
-    .header-left img, .header-right img { margin: 0 auto; height: 90px;}
-    .layout { grid-template-columns: 1fr; } 
+  .keyboard-hint {
+    display: none;
   }
+}
 
-  /* LAYOUT Y PANELES */
-  .layout { display: grid; grid-template-columns: minmax(480px, 36%) 1fr; gap: 20px; align-items: start; }
-
-  .panel { background: var(--white); border: 1px solid var(--border-color); box-shadow: 2px 2px 5px rgba(0,0,0,0.05); }
-  .panel-header {
-    background: var(--dark-blue); color: #fff; padding: 10px 15px;
-    font-family: var(--mono); font-size: 0.8rem; letter-spacing: 1px;
-    display: flex; justify-content: space-between;
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: 0.01ms !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
   }
-  .panel-body { padding: 15px; }
-
-  fieldset { border: 1px solid var(--border-color); padding: 10px; margin: 0 0 15px 0; background: #FAF9F6; }
-  fieldset legend {
-    font-family: var(--mono); font-size: 0.65rem; color: #666;
-    background: var(--bg-color); padding: 2px 6px; border: 1px solid var(--border-color);
-  }
-
-  .grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
-  .grid-3 { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
-  .grid-3 input[data-num] { font-size: 0.78rem; padding: 6px 4px; }
-  .grid-3-dist { display: grid; grid-template-columns: 1fr; gap: 5px; margin-bottom: 8px;}
-  
-  label { display: block; font-family: var(--sans); font-size: 0.75rem; color: #444; margin-bottom: 4px; }
-  input[type="number"], input[data-num], select {
-    width: 100%; padding: 6px; border: 1px solid #ccc;
-    font-family: var(--mono); font-size: 0.85rem; box-sizing: border-box;
-  }
-  select { background-color: #fff; border-color: var(--dark-blue); color: var(--dark-blue); font-weight: bold;}
-
-  .note { font-size: 0.65rem; color: #666; margin-top: 8px; line-height: 1.4; }
-  
-  .run-btn {
-    width: 100%; background: var(--rust); color: #fff; border: none; padding: 15px;
-    font-family: var(--mono); font-size: 0.9rem; font-weight: bold; cursor: pointer;
-    margin-top: 10px; box-shadow: 2px 2px 0px rgba(0,0,0,0.1); transition: background 0.2s;
-  }
-  .run-btn:hover { background: #A05230; }
-
-  .base-case-box {
-    border: 1px solid var(--border-color); padding: 12px; font-family: var(--serif);
-    font-size: 0.9rem; background: #fff; margin-bottom: 20px; line-height: 1.5;
-  }
-  
-  .tabs-container {
-    display: flex; justify-content: space-between; align-items: flex-end;
-    border-bottom: 1px solid var(--dark-blue); margin-bottom: 20px;
-  }
-  .tabs { display: flex; }
-  .tab { padding: 10px 20px; font-family: var(--serif); font-size: 1rem; cursor: pointer; color: #666; }
-  .tab.active { color: var(--dark-blue); font-weight: bold; border-bottom: 3px solid var(--dark-blue); margin-bottom: -1px; }
-
-  .stats-header { display: grid; grid-template-columns: repeat(6, 1fr); border-bottom: 1px solid var(--border-color); padding-bottom: 10px; margin-bottom: 20px; }
-  .stat-col { text-align: left; }
-  .stat-col .label { font-family: var(--mono); font-size: 0.65rem; color: #666; }
-  .stat-col .value { font-family: var(--mono); font-size: 1.1rem; color: var(--text-main); margin-top: 5px; font-weight: bold;}
-
-  .section-title { font-family: var(--serif); font-size: 1.2rem; color: var(--dark-blue); margin: 30px 0 10px 0; border-bottom: 1px solid var(--border-color); padding-bottom: 5px; }
-  .sub-title { font-family: var(--serif); font-size: 1rem; color: var(--dark-blue); margin: 22px 0 4px 0; font-weight: bold; }
-  .section-desc { font-size: 0.8rem; color: #666; margin-bottom: 15px; line-height: 1.5; }
-
-  table.data-table, table.stats-table { width: 100%; border-collapse: collapse; font-family: var(--sans); font-size: 0.85rem; margin-bottom: 30px; background: #fff; }
-  table.data-table th { background: var(--dark-blue); color: #fff; text-align: left; padding: 8px 12px; font-family: var(--mono); font-weight: normal; font-size: 0.75rem; }
-  table.data-table td, table.stats-table td { border: 1px solid var(--border-color); padding: 8px 12px; font-family: var(--mono); }
-  table.stats-table td:first-child { background: var(--bg-color); width: 40%; color: #555; font-family: var(--sans); }
-  table.stats-table td:last-child { font-weight: bold; }
-
-  .chart-box { background: #fff; border: 1px solid var(--border-color); padding: 15px; margin-bottom: 20px; }
-  #resultados-ui { display: none; }
-  #empty-state { text-align: center; padding: 60px 20px; color: #666; font-family: var(--mono); font-size: 0.85rem; }
-
-  /* ESTILOS PARA IMPRESIÓN */
-  @media print {
-    body { background: #fff; }
-    .top-actions, .donate-btn, .header-book { display: none !important; }
-    .layout { display: block; }
-    .layout > .panel:first-child { display: none; } 
-    .layout > .panel:last-child { border: none; box-shadow: none; }
-    .chart-box { break-inside: avoid; }
-  }
-
-  /* VISOR DEL CAPÍTULO (solo lectura) */
-  #cap7Modal { display:none; position:fixed; inset:0; z-index:9999; background:rgba(20,28,40,.92); flex-direction:column; }
-  #cap7Modal.open { display:flex; }
-  #cap7Bar { display:flex; align-items:center; gap:10px; padding:8px 14px; background:var(--dark-blue); color:#fff; font-family:var(--mono); font-size:.8rem; }
-  #cap7Bar .sp { flex:1; }
-  #cap7Bar button { background:#fff; color:var(--dark-blue); border:none; padding:5px 12px; font-family:var(--mono); font-weight:bold; cursor:pointer; }
-  #cap7Pages { flex:1; overflow:auto; padding:16px 0; text-align:center; -webkit-user-select:none; user-select:none; }
-  #cap7Pages canvas { display:block; margin:0 auto 14px auto; background:#fff; box-shadow:0 2px 10px rgba(0,0,0,.5); max-width:none; -webkit-user-drag:none; }
-  #cap7Msg { color:#fff; font-family:var(--sans); padding:30px; }
-  @media print { #cap7Modal { display:none !important; } }
+}
 </style>
 </head>
 <body>
 
-<div class="wrap">
-  
-  <header>
-    <div class="header-left">
-      <img src="LogoMCE.png" alt="Miguel Camacaro Ediciones">
-    </div>
-    
-    <div class="header-center">
-      <h1>Modelo Mandelblatt-Camacaro/Simulador Monte Carlo</h1>
-      <p>Enfoque probabilístico del Método Contributivo. Transforma el cálculo determinístico en una distribución de frecuencias, con intervalos de confianza y análisis de sensibilidad ceteris paribus.</p>
-      <a href="https://paypal.me/spilimcurso" target="_blank" rel="noopener noreferrer" class="action-btn donate-btn">☕ Aporte / Donación</a>
+<div class="stage-backdrop" aria-hidden="true">
+  <svg class="spotlights-svg" viewBox="0 0 1440 900" preserveAspectRatio="xMidYMin slice" xmlns="http://www.w3.org/2000/svg">
+    <defs>
+      <linearGradient id="beamCool" x1="0%" y1="0%" x2="0%" y2="100%">
+        <stop offset="0%" stop-color="var(--spotlight-cool-1)" />
+        <stop offset="100%" stop-color="var(--spotlight-cool-2)" stop-opacity="0" />
+      </linearGradient>
+      <linearGradient id="beamGold" x1="0%" y1="0%" x2="0%" y2="100%">
+        <stop offset="0%" stop-color="var(--spotlight-gold-1)" />
+        <stop offset="100%" stop-color="var(--spotlight-gold-2)" stop-opacity="0" />
+      </linearGradient>
+    </defs>
+
+    <!-- Left stage spotlight -->
+    <g class="spotlight-beam beam-left">
+      <polygon class="beam-fill-cool" points="220,-20 265,-20 560,920 10,920" fill="url(#beamCool)" />
+      <polygon class="beam-fill-gold" points="220,-20 265,-20 560,920 10,920" fill="url(#beamGold)" />
+    </g>
+
+    <!-- Center stage spotlight -->
+    <g class="spotlight-beam beam-center">
+      <polygon class="beam-fill-cool" points="695,-20 745,-20 1030,920 410,920" fill="url(#beamCool)" />
+      <polygon class="beam-fill-gold" points="695,-20 745,-20 1030,920 410,920" fill="url(#beamGold)" />
+    </g>
+
+    <!-- Right stage spotlight -->
+    <g class="spotlight-beam beam-right">
+      <polygon class="beam-fill-cool" points="1175,-20 1220,-20 1430,920 880,920" fill="url(#beamCool)" />
+      <polygon class="beam-fill-gold" points="1175,-20 1220,-20 1430,920 880,920" fill="url(#beamGold)" />
+    </g>
+  </svg>
+</div>
+
+<div class="dimmer-curtain" aria-hidden="true"></div>
+<canvas id="confetti-canvas" aria-hidden="true"></canvas>
+
+<div class="app-shell">
+  <header class="show-header">
+    <div class="brand-block">
+      <div class="deck-brass">
+        <span>Ingeniería de Tasación · Plató de Estudio</span>
+      </div>
+      <h1 class="show-title">El Método <em>Contributivo</em></h1>
     </div>
 
-    <!-- IMAGEN DEL LIBRO (ESTÁTICA) -->
-    <div class="header-book">
-      <img src="Contributivo.png" alt="Portada Método Contributivo" class="book-cover">
-      <a class="book-tag" href="#" id="abrirCap7" title="Leer el Capítulo 7" style="display:inline-block;text-decoration:none;color:inherit;cursor:pointer">CAP. 7 - SIMULACIÓN DE ESCENARIOS</a>
-    </div>
-
-    <div class="header-right">
-      <img src="Valuador Inteligente.png" alt="Valuador Inteligente">
+    <div class="header-telemetry">
+      <div class="odometer-box" aria-live="polite" aria-label="Marcador de puntuación">
+        <span class="odometer-label">Marcador</span>
+        <div class="odometer-digits" id="odometer-digits"></div>
+      </div>
+      <button type="button" class="btn btn-ghost" id="btn-reset-header" onclick="handleHeaderReset(this)" style="display: none;">
+        Reiniciar
+      </button>
     </div>
   </header>
 
-  <div class="layout">
-    <!-- COLUMNA IZQUIERDA: PARÁMETROS -->
-    <div class="panel">
-      <div class="panel-header"><span>PARÁMETROS DEL MODELO</span></div>
-      <div class="panel-body">
-        <div class="note" style="margin:0 0 12px 0;">Al cambiar el valor <b>Más prob.</b> de una variable, el mínimo y el máximo se calculan automáticamente (−10 % / +10 %; en años, al entero más próximo). Puede modificarlos después.</div>
-        
-        <fieldset>
-          <legend>DATOS FIJOS</legend>
-          <div class="grid-2" style="margin-bottom:10px;">
-            <div><label>Área Construcción Ac (m²)</label><input type="text" inputmode="decimal" data-num id="v_Ac" value="950" autocomplete="off"></div>
-            <div><label>Área Terreno At (m²)</label><input type="text" inputmode="decimal" data-num id="v_At" value="2750" autocomplete="off"></div>
-          </div>
-          <div class="grid-2">
-            <div><label>Factor Rescate Fr (adim)</label><input type="text" inputmode="decimal" data-num data-plain="1" id="v_Fr" value="0.90" autocomplete="off"></div>
-          </div>
-        </fieldset>
+  <main class="page-grid">
+    <section class="panel stage-panel" id="stage-panel" aria-live="polite">
+      <!-- Dynamic stage content rendered by script -->
+    </section>
 
-        <fieldset>
-          <legend>CUC - COSTO UNITARIO DE CONSTRUCCIÓN</legend>
-          <div class="grid-3-dist">
-            <select id="dist_Cuc">
-              <option value="fija">Fija (Determinista)</option>
-              <option value="triangular" selected>Triangular</option>
-              <option value="uniforme">Uniforme</option>
-              <option value="normal">Normal</option>
-              <option value="betapert">Beta PERT</option>
-            </select>
-          </div>
-          <div class="grid-3">
-            <div><label>Mínimo</label><input type="text" inputmode="decimal" data-num id="min_Cuc" value="75000" autocomplete="off"></div>
-            <div><label>Más prob.</label><input type="text" inputmode="decimal" data-num id="base_Cuc" value="85030.91" autocomplete="off"></div>
-            <div><label>Máximo</label><input type="text" inputmode="decimal" data-num id="max_Cuc" value="95000" autocomplete="off"></div>
-          </div>
-        </fieldset>
-
-        <fieldset>
-          <legend>FC - FACTOR DE COMERCIALIZACIÓN</legend>
-          <div class="grid-3-dist">
-            <select id="dist_Fc">
-              <option value="fija">Fija</option>
-              <option value="triangular" selected>Triangular</option>
-              <option value="uniforme">Uniforme</option>
-              <option value="normal">Normal</option>
-              <option value="betapert">Beta PERT</option>
-            </select>
-          </div>
-          <div class="grid-3">
-            <div><label>Mínimo</label><input type="text" inputmode="decimal" data-num data-plain="1" id="min_Fc" value="1.25" autocomplete="off"></div>
-            <div><label>Más prob.</label><input type="text" inputmode="decimal" data-num data-plain="1" id="base_Fc" value="1.35" autocomplete="off"></div>
-            <div><label>Máximo</label><input type="text" inputmode="decimal" data-num data-plain="1" id="max_Fc" value="1.45" autocomplete="off"></div>
-          </div>
-        </fieldset>
-
-        <fieldset>
-          <legend>Ct - CONTRIBUCIÓN DEL VALOR TIERRA</legend>
-          <div class="grid-3-dist">
-            <select id="dist_Ct">
-              <option value="fija">Fija</option>
-              <option value="triangular" selected>Triangular</option>
-              <option value="uniforme">Uniforme</option>
-              <option value="normal">Normal</option>
-              <option value="betapert">Beta PERT</option>
-            </select>
-          </div>
-          <div class="grid-3">
-            <div><label>Mínimo</label><input type="text" inputmode="decimal" data-num data-plain="1" id="min_Ct" value="0.2750" autocomplete="off"></div>
-            <div><label>Más prob.</label><input type="text" inputmode="decimal" data-num data-plain="1" id="base_Ct" value="0.2967" autocomplete="off"></div>
-            <div><label>Máximo</label><input type="text" inputmode="decimal" data-num data-plain="1" id="max_Ct" value="0.3250" autocomplete="off"></div>
-          </div>
-        </fieldset>
-
-        <fieldset>
-          <legend>ea - EDAD APARENTE (años)</legend>
-          <div class="grid-3-dist">
-            <select id="dist_ea">
-              <option value="fija">Fija</option>
-              <option value="triangular">Triangular</option>
-              <option value="uniforme">Uniforme</option>
-              <option value="normal">Normal</option>
-              <option value="betapert" selected>Beta PERT</option>
-            </select>
-          </div>
-          <div class="grid-3">
-            <div><label>Mínimo</label><input type="text" inputmode="decimal" data-num data-plain="1" id="min_ea" value="15" autocomplete="off"></div>
-            <div><label>Más prob.</label><input type="text" inputmode="decimal" data-num data-plain="1" id="base_ea" value="16" autocomplete="off"></div>
-            <div><label>Máximo</label><input type="text" inputmode="decimal" data-num data-plain="1" id="max_ea" value="17" autocomplete="off"></div>
-          </div>
-        </fieldset>
-
-        <fieldset>
-          <legend>vu - VIDA ÚTIL (años)</legend>
-          <div class="grid-3-dist">
-            <select id="dist_vu">
-              <option value="fija">Fija</option>
-              <option value="triangular">Triangular</option>
-              <option value="uniforme">Uniforme</option>
-              <option value="normal">Normal</option>
-              <option value="betapert" selected>Beta PERT</option>
-            </select>
-          </div>
-          <div class="grid-3">
-            <div><label>Mínimo</label><input type="text" inputmode="decimal" data-num data-plain="1" id="min_vu" value="40" autocomplete="off"></div>
-            <div><label>Más prob.</label><input type="text" inputmode="decimal" data-num data-plain="1" id="base_vu" value="50" autocomplete="off"></div>
-            <div><label>Máximo</label><input type="text" inputmode="decimal" data-num data-plain="1" id="max_vu" value="60" autocomplete="off"></div>
-          </div>
-        </fieldset>
-
-        <fieldset>
-          <legend>CH - FACTOR HEIDECKE (adim)</legend>
-          <div class="grid-3-dist">
-            <select id="dist_CH">
-              <option value="fija">Fija</option>
-              <option value="triangular">Triangular</option>
-              <option value="uniforme" selected>Uniforme</option>
-              <option value="normal">Normal</option>
-              <option value="betapert">Beta PERT</option>
-            </select>
-          </div>
-          <div class="grid-3">
-            <div><label>Mínimo</label><input type="text" inputmode="decimal" data-num data-plain="1" id="min_CH" value="0.02" autocomplete="off"></div>
-            <div><label>Base / Prob.</label><input type="text" inputmode="decimal" data-num data-plain="1" id="base_CH" value="0.03" autocomplete="off"></div> 
-            <div><label>Máximo</label><input type="text" inputmode="decimal" data-num data-plain="1" id="max_CH" value="0.10" autocomplete="off"></div>
-          </div>
-          <div class="note">δ (depreciación) se calcula con el criterio Ross-Heidecke: δ = (1 − α)·CH + α, donde α = ½·(ea/vu + ea²/vu²).</div>
-        </fieldset>
-
-        <fieldset>
-          <legend>Vme - VALOR DE MÁQUINAS Y EQUIPOS (UM)</legend>
-          <div><label>Valor Determinista (UM)</label><input type="text" inputmode="decimal" data-num id="base_Vme" value="0" autocomplete="off"></div>
-          <div class="note">Nota: Por rigor metodológico, si este monto excede el 10% del costo nuevo de construcción (Vcn), el modelo lo limitará automáticamente a dicho tope para evitar distorsiones en el valor del inmueble.</div>
-        </fieldset>
-
-        <fieldset>
-          <legend>SIMULACIÓN</legend>
-          <div class="grid-2">
-            <div>
-              <label>N° de pruebas</label>
-              <select id="n_pruebas">
-                <option value="1000">1.000</option>
-                <option value="10000">10.000</option>
-                <option value="100000" selected>100.000</option>
-              </select>
-            </div>
-            <div>
-              <label>Nivel de confianza</label>
-              <select id="n_confianza">
-                <option value="0.80" selected>80%</option>
-                <option value="0.90">90%</option>
-                <option value="0.95">95%</option>
-              </select>
-            </div>
-          </div>
-        </fieldset>
-
-        <button class="run-btn" onclick="ejecutarSimulacion()">EJECUTAR SIMULACIÓN</button>
-
+    <aside class="panel ladder-panel" aria-label="Escalera de niveles y puntos">
+      <div class="ladder-header">
+        <h2 class="ladder-title">Escalera de Niveles</h2>
+        <span class="progress-caption" id="ladder-summary">0 / 4 niveles</span>
       </div>
-    </div>
-
-    <!-- LADO DERECHO: MENSAJE INICIAL (visible hasta la primera simulación) -->
-    <div class="panel" id="empty-state">
-      Configure los parámetros a la izquierda y haga clic en "Ejecutar Simulación".
-    </div>
-
-    <!-- LADO DERECHO: RESULTADOS -->
-    <div class="panel" id="resultados-ui">
-      <div class="panel-header">
-        <span>RESULTADOS DE LA SIMULACIÓN</span>
-        <span id="txt-npruebas">100.000 pruebas</span>
-      </div>
-      <div class="panel-body">
-        
-        <div class="base-case-box">
-          <strong>Caso base (determinístico):</strong> Vi = <span id="txt-vi-base">0</span> UM - Vut = <span id="txt-vut-base">0</span> UM/m² — ambos valores deterministas quedan contenidos dentro de los intervalos probabilísticos generados por la simulación.
-        </div>
-
-        <div class="tabs-container">
-          <div class="tabs">
-            <div class="tab active">Valor del Inmueble (Vi)</div>
-          </div>
-          <button onclick="window.print()" class="action-btn print-btn">🖨️ Imprimir Reporte</button>
-        </div>
-
-        <div class="stats-header">
-          <div class="stat-col"><div class="label">MEDIA</div><div class="value" id="h_media">0</div></div>
-          <div class="stat-col"><div class="label">MEDIANA</div><div class="value" id="h_mediana">0</div></div>
-          <div class="stat-col"><div class="label">DESV. ESTÁNDAR</div><div class="value" id="h_std">0</div></div>
-          <div class="stat-col"><div class="label">COEF. VARIACIÓN</div><div class="value" id="h_cv">0%</div></div>
-          <div class="stat-col"><div class="label">MÍNIMO</div><div class="value" id="h_min">0</div></div>
-          <div class="stat-col"><div class="label">MÁXIMO</div><div class="value" id="h_max">0</div></div>
-        </div>
-
-        <div class="chart-box"><canvas id="histograma" height="100"></canvas></div>
-
-        <div class="section-title">Intervalo de confianza al <span id="txt-conf-title">80%</span></div>
-        <div class="section-desc">Rango de valores donde se espera, con el nivel de certeza elegido, que se ubique el valor del inmueble.</div>
-        
-        <table class="data-table">
-          <thead><tr><th>Mínimo</th><th>Media</th><th>Máximo</th><th>C.V.</th></tr></thead>
-          <tbody><tr><td id="t_min">0</td><td id="t_med">0</td><td id="t_max">0</td><td id="t_cv">0%</td></tr></tbody>
-        </table>
-
-        <div class="section-title">Análisis de sensibilidad — Tornado</div>
-
-        <div class="sub-title">A. Rango declarado de cada variable</div>
-        <div class="section-desc">Variación porcentual de Vi cuando cada variable recorre, por sí sola, el <span id="txt-conf-sens">80%</span> central de su propia distribución (del percentil inferior al superior), con las demás en su valor más probable. <strong>Este gráfico cambia al modificar mínimos, máximos, valor más probable o tipo de distribución.</strong> Una variable con distribución Fija no produce barra.</div>
-        <div class="chart-box"><canvas id="tornadoRango" height="100"></canvas></div>
-
-        <div class="sub-title">B. Contribución a la varianza</div>
-        <div class="section-desc">Peso de cada variable en la dispersión del resultado, calculado con la correlación de rangos (Spearman) entre cada entrada y Vi sobre todas las pruebas simuladas. Los porcentajes suman 100% en valor absoluto; el signo indica si al subir la variable sube (+) o baja (−) el valor del inmueble.</div>
-        <div class="chart-box"><canvas id="tornadoVar" height="100"></canvas></div>
-
-        <div class="sub-title">C. Ceteris paribus ±10%</div>
-        <div class="section-desc">Efecto sobre Vi de mover cada variable un 10% por debajo y un 10% por encima de su valor más probable, manteniendo las demás constantes. Es una medida de elasticidad local: depende únicamente de los valores más probables, no de los rangos ni de las distribuciones.</div>
-        <div class="chart-box"><canvas id="tornado10" height="100"></canvas></div>
-
-        <div class="section-title">Estadísticas — valores de previsión</div>
-        <table class="stats-table">
-          <tbody>
-            <tr><td>Pruebas</td><td id="s_pruebas">100.000</td></tr>
-            <tr><td>Caso base</td><td id="s_base">0</td></tr>
-            <tr><td>Media</td><td id="s_media">0</td></tr>
-            <tr><td>Mediana</td><td id="s_mediana">0</td></tr>
-            <tr><td>Desviación estándar</td><td id="s_std">0</td></tr>
-            <tr><td>Varianza</td><td id="s_var">0</td></tr>
-            <tr><td>Asimetría</td><td id="s_sesgo">0</td></tr>
-            <tr><td>Curtosis</td><td id="s_curtosis">0</td></tr>
-            <tr><td>Coeficiente de variación</td><td id="s_cv">0%</td></tr>
-            <tr><td>Mínimo</td><td id="s_min">0</td></tr>
-            <tr><td>Máximo</td><td id="s_max">0</td></tr>
-            <tr><td>Ancho de rango</td><td id="s_rango">0</td></tr>
-          </tbody>
-        </table>
-
-      </div>
-    </div>
-  </div>
+      <ol class="ladder-list" id="ladder-list"></ol>
+      <p class="ladder-footnote">
+        Acierta al menos 2 de 3 preguntas en cada nivel para conquistar su escalón e iluminarlo en dorado.
+      </p>
+    </aside>
+  </main>
 </div>
 
+<api-shim></api-shim>
 <script>
-    let histogramaChart = null;
-    let tornadoRangoChart = null;
-    let tornadoVarChart = null;
-    let tornado10Chart = null;
+const LEVELS = [
+  {
+    id: 1,
+    name: `Fácil`,
+    subtitle: `Fundamentos y Principio de Contribución`,
+    pointsPerQuestion: 500,
+    badgeTitle: `Analista Base`
+  },
+  {
+    id: 2,
+    name: `Intermedio`,
+    subtitle: `Modelo Camacaro, Mayor Uso y FC`,
+    pointsPerQuestion: 1000,
+    badgeTitle: `Valuador de Campo`
+  },
+  {
+    id: 3,
+    name: `Avanzado`,
+    subtitle: `Ecuación M-C, Límite Vme y Sensibilidad`,
+    pointsPerQuestion: 1500,
+    badgeTitle: `Ingeniero Tasador`
+  },
+  {
+    id: 4,
+    name: `Experto`,
+    subtitle: `Monte Carlo, Distribuciones y LRAIUC`,
+    pointsPerQuestion: 2000,
+    badgeTitle: `Perito Experto`
+  }
+];
 
-    // --- ENTRADAS: puntos de miles, coma decimal y precisión completa (data-raw) ---
-    function parseNum(el){
-        const v=(el.value||'').trim().replace(/\s/g,'');
-        if(!v) return 0;
-        let t;
-        if(v.includes(',')) t=v.replace(/\./g,'').replace(',','.');
-        else if(el.dataset.plain==='1') t=v;
-        else t=/^\d{1,3}(\.\d{3})+$/.test(v)?v.replace(/\./g,''):v;
-        const x=parseFloat(t); return Number.isFinite(x)?x:0;
+const QUESTIONS = [
+  // NIVEL 1: FÁCIL
+  {
+    id: 1,
+    levelId: 1,
+    prompt: `¿En cuál principio fundamental de la valuación se sustenta el Método Contributivo?`,
+    options: [
+      `Principio de Sustitución pura por comparables directos`,
+      `Principio de Contribución, que mide el aporte de cada componente al valor total`,
+      `Principio de Regresión a la media catastral del municipio`,
+      `Principio de Capitalización perpetua de rentas brutas`
+    ],
+    correctIndex: 1,
+    hint: `La fuente define este principio como el valor de un componente medido en términos de su aportación al todo, o la cantidad que se restaría de la propiedad si no existiera.`,
+    justification: `Según los Capítulos 2 y 5 de la fuente, el Método Contributivo se fundamenta en el Principio de Contribución, el cual es interdependiente con los principios de equilibrio, productividad excedente y conformidad en el análisis de mayor y mejor uso.`
+  },
+  {
+    id: 2,
+    levelId: 1,
+    prompt: `¿En qué escenario técnico recomienda la fuente aplicar el Método Contributivo?`,
+    options: [
+      `Cuando abundan operaciones registradas recientes de terrenos baldíos en la misma cuadra`,
+      `Exclusivamente para terrenos rurales sin edificaciones ni servicios públicos`,
+      `Cuando la construcción es nueva y no requiere análisis de depreciación física`,
+      `Cuando no es posible aplicar el método evolutivo por no poderse obtener el valor de la tierra o faltan comparables`
+    ],
+    correctIndex: 3,
+    hint: `El texto introductorio aclara que este método resuelve situaciones donde no se puede estimar el valor del suelo por métodos directos ni indirectos.`,
+    justification: `La fuente indica que, cuando no es posible utilizar el método evolutivo por ausencia de información para estimar el valor de la tierra o falta de un mercado representativo de comparables, el Método Contributivo constituye una alternativa válida.`
+  },
+  {
+    id: 3,
+    levelId: 1,
+    prompt: `En el Método Contributivo, ¿cómo se expresa la participación del valor de la tierra dentro del valor del inmueble?`,
+    options: [
+      `Como un porcentaje (C o Ct) del valor total del inmueble (Vi)`,
+      `Como el costo histórico de adquisición de la parcela ajustado por IPC`,
+      `Como un monto fijo independiente del área construida y del mercado local`,
+      `Como la diferencia simple entre el avalúo fiscal y el costo de demolición`
+    ],
+    correctIndex: 0,
+    hint: `La ecuación de participación del suelo establece que Vt = C × Vi, donde el porcentaje debe respaldarse en investigación de mercado por sector.`,
+    justification: `De acuerdo con el planteamiento del Método Contributivo (ecuación 5.19), la contribución del valor de la tierra se representa como un porcentaje del valor del inmueble (Vt = C × Vi), mientras la construcción se representa por su costo depreciado.`
+  },
+
+  // NIVEL 2: INTERMEDIO
+  {
+    id: 4,
+    levelId: 2,
+    prompt: `¿Qué corrección matemática clave introdujo Miguel Camacaro Pérez sobre el Modelo Mandelblatt original de 1988?`,
+    options: [
+      `Eliminó el factor de comercialización para igualar el valor al costo de reproducción`,
+      `Sustituyó el criterio de Ross-Heidecke por depreciación lineal sin estado de conservación`,
+      `Incorporó el factor de rescate (Fr) sobre una base depreciable y añadió las máquinas y equipos (Vme)`,
+      `Reemplazó el área construida por el área bruta arrendable como único parámetro`
+    ],
+    correctIndex: 2,
+    hint: `El modelo brasileño original omitía el valor residual al término de la vida útil, provocando una depreciación mayor; además no integraba equipos instalados.`,
+    justification: `El autor observó que el Modelo Mandelblatt no usaba el valor de rescate al final de la vida útil. Por ello modificó la fórmula incorporando el factor de rescate (Fr = 1 - r) para depreciar sobre una base depreciable y agregó la contribución depreciada de máquinas y equipos (Vme).`
+  },
+  {
+    id: 5,
+    levelId: 2,
+    prompt: `Según el Capítulo 2, ¿qué condiciones debe cumplir un aprovechamiento para calificarse como el "Mayor y Mejor Uso" de una propiedad?`,
+    options: [
+      `Legal, físicamente posible, con respaldo apropiado, económicamente viable y que produzca el mayor valor`,
+      `Catastralmente exonerado, arquitectónicamente simétrico y de máxima densidad residencial`,
+      `Financiado totalmente con crédito preferencial y ejecutado en menos de doce meses`,
+      `Aprobado por el propietario actual con vida útil superior a 75 años y rescate nulo`
+    ],
+    correctIndex: 0,
+    hint: `Este análisis se puede determinar considerando el terreno como si estuviera vacante o tomando en cuenta las construcciones existentes, buscando el máximo rendimiento.`,
+    justification: `La fuente define el mayor y mejor uso como el uso razonable de un terreno vacante o propiedad construida que sea legal, físicamente posible, con respaldo apropiado, económicamente viable y que produzca el mayor valor.`
+  },
+  {
+    id: 6,
+    levelId: 2,
+    prompt: `Respecto al Factor de Comercialización (FC), ¿qué establece la norma brasileña NBR-14.653-2 citada en el texto?`,
+    options: [
+      `Que debe fijarse siempre en 1,00 para inmuebles urbanos construidos`,
+      `Que se aplica exclusivamente sobre el valor del terreno sin incluir las bienhechurías`,
+      `Que debe estimarse únicamente mediante criterio aproximado sin datos de mercado`,
+      `Que debe aplicarse a la suma del binomio tierra-construcción con valores investigados en el mercado`
+    ],
+    correctIndex: 3,
+    hint: `Da Motta Neto y De Camargo Simões lo vincularon a la "ventaja de la cosa hecha", y la normativa exige que provenga de investigación empírica.`,
+    justification: `El Capítulo 5 señala que la norma NBR-14.653-2 dispone que el factor de comercialización debe aplicarse a la suma del binomio tierra-construcción, siempre que los valores utilizados para el FC sean producto de una investigación del mercado inmobiliario.`
+  },
+
+  // NIVEL 3: AVANZADO
+  {
+    id: 7,
+    levelId: 3,
+    prompt: `En el Modelo Mandelblatt-Camacaro, ¿qué procedimiento debe seguirse si el valor de las máquinas y equipos (Vme) supera el 10% del valor de las construcciones?`,
+    options: [
+      `Se incrementa automáticamente el Factor de Comercialización en un 10% adicional`,
+      `Se calcula el valor del inmueble con el modelo sin incluir Vme y luego ese monto se suma al resultado`,
+      `Se excluye por completo el valor de las máquinas y equipos del informe de tasación`,
+      `Se aplica el coeficiente de Heidecke de la estructura civil directamente sobre la maquinaria`
+    ],
+    correctIndex: 1,
+    hint: `Las máquinas y equipos tienen una función de depreciación diferente a la construcción, por lo cual el modelo fija un tope máximo del 10% para introducirlas dentro de la fórmula.`,
+    justification: `La nota técnica del modelo (Capítulos 5 y 8) indica que Vme se introduce en el modelo siempre que represente hasta un máximo del 10% del valor de las construcciones; si supera ese límite, debe sumarse externamente al valor calculado por el modelo sin máquinas y equipos.`
+  },
+  {
+    id: 8,
+    levelId: 3,
+    prompt: `¿Cuál es la expresión matemática despejada para el Valor del Inmueble (Vi) en el Modelo Mandelblatt-Camacaro?`,
+    options: [
+      `Vi = [Vcn × (1 - δ × Fr)] / (1 + C × FC)`,
+      `Vi = [Vcn × (1 - δ) + Vme] × (1 - C × FC)`,
+      `Vi = {[Vcn × (1 - δ × Fr) + Vme] × FC} / (1 - C × FC)`,
+      `Vi = (Vcn × Fr + Vme) / (FC - C)`
+    ],
+    correctIndex: 2,
+    hint: `Al sustituir Vt = C × Vi y Vc = Vcn × (1 - δ × Fr) en Vi = (Vt + Vc + Vme) × FC y despejar Vi, aparece (1 - C × FC) dividiendo.`,
+    justification: `Las ecuaciones 1.41 y 6.1 del Modelo Mandelblatt-Camacaro determinan Vi colocando en el numerador [Vcn × (1 - δ × Fr) + Vme] × FC y en el denominador (1 - C × FC), integrando rescate, depreciación Ross-Heidecke, maquinaria, contribución del suelo y comercialización.`
+  },
+  {
+    id: 9,
+    levelId: 3,
+    prompt: `En el análisis determinístico del Capítulo 6 (caso del galpón industrial), ¿qué diferencia porcentual en Vi resultó al comparar la condición RAc/At variable frente a RAc/At constante?`,
+    options: [
+      `13,71% tomando como referencia la condición RAc/At constante`,
+      `3,06% como coeficiente de variación residual`,
+      `40,59% sobre el valor neto de las máquinas y equipos`,
+      `0,00%, porque la relación entre área construida y terreno no altera el resultado`
+    ],
+    correctIndex: 0,
+    hint: `En la Tabla N° 6.9, aunque se incrementó Vme de 15M a 150M, la diferencia relativa entre Vi Min (RK) y Vi Max (RV) permaneció constante en ese porcentaje.`,
+    justification: `La Tabla N° 6.9 demuestra una diferencia constante del 13,71% en el valor del inmueble entre la condición de RAc/At constante (Ct = 33,98%) y RAc/At variable (Ct = 40,59%). La fuente advierte además la alta sensibilidad del modelo ante variaciones grandes de Ac, At, edad y Vme.`
+  },
+
+  // NIVEL 4: EXPERTO
+  {
+    id: 10,
+    levelId: 4,
+    prompt: `En la simulación de Monte Carlo aplicada al inmueble industrial (Capítulo 7), ¿cuál variable explicativa mostró la mayor influencia sobre el Valor del Inmueble (Vi)?`,
+    options: [
+      `La vida útil estimada de la construcción (vu)`,
+      `La edad aparente de la edificación (ea)`,
+      `El factor de contribución de la tierra (Ct)`,
+      `El Factor de Comercialización (FC)`
+    ],
+    correctIndex: 3,
+    hint: `En el gráfico de sensibilidad del Capítulo 7, el indicador que multiplica todo el conjunto inmobiliario encabeza el impacto, seguido por CUC y CH.`,
+    justification: `El análisis de sensibilidad de la simulación de Monte Carlo (Capítulo 7) concluye que el Factor de Comercialización (FC) es la variable de mayor influencia o impacto sobre la variable objetivo Vi, seguida por CUC y CH, y por último Ct, vu y ea.`
+  },
+  {
+    id: 11,
+    levelId: 4,
+    prompt: `Según la Tabla N° 7.8 de modelación probabilística del Factor de Contribución (Ct), ¿qué distribuciones se asignaron respectivamente a la edad aparente (ea), al estado de conservación (CH) y al costo unitario (CUC)?`,
+    options: [
+      `Normal para ea, Poisson para CH y Log-normal para CUC`,
+      `Beta Pert para ea, Uniforme para CH y Triangular para CUC`,
+      `Uniforme para ea, Binomial para CH y Exponencial para CUC`,
+      `Triangular para ea, Beta Pert para CH y Uniforme para CUC`
+    ],
+    correctIndex: 1,
+    hint: `Los años de edad y vida útil usan una distribución continua suave de tres parámetros (Pert), el estado de conservación usa equiprobabilidad y el costo usa una distribución Triangular.`,
+    justification: `La Tabla N° 7.8 asigna distribución Beta Pert a la edad aparente (ea) y a la vida útil (vu); distribución Uniforme al estado de conservación (CH); y distribución Triangular al Costo de Construcción (CUC), Vme, FC y Vi.`
+  },
+  {
+    id: 12,
+    levelId: 4,
+    prompt: `En el Anexo N° 3 (avalúo de locales comerciales bajo la LRAIUC), ¿por qué se asumió un Factor de Comercialización FC = 1,00 y qué alcance tiene el resultado?`,
+    options: [
+      `Porque los contratos de arrendamiento siempre duplican el valor de reposición depreciado`,
+      `Porque la ley prohíbe aplicar factores de rescate en edificios de oficinas y comercio`,
+      `Porque los valores regulados para fijar el canon no representan valores inmobiliarios de mercado`,
+      `Porque en edificaciones con inquilinos el valor del terreno se considera igual a cero`
+    ],
+    correctIndex: 2,
+    hint: `El informe técnico aclara expresamente la invalidez de esos montos para operaciones de compraventa en libre mercado, limitándolos al cálculo del canon legal.`,
+    justification: `En el Anexo N° 3 se hace constar que los valores establecidos bajo la LRAIUC no representan valores inmobiliarios de mercado y solo son válidos para regular arrendamientos comerciales (canon con 12% o hasta 20% de rentabilidad anual); por ello se empleó FC = 1,00, reflejando ausencia de ajuste por mercado.`
+  }
+];
+
+const OPTION_LETTERS = [`A`, `B`, `C`, `D`];
+const ROUND_SECONDS = 20;
+
+let gameState = {
+  phase: `welcome`, // 'welcome' | 'playing' | 'results'
+  currentIndex: 0,
+  score: 0,
+  lifelines: {
+    fiftyFiftyUsed: false,
+    hintUsed: false
+  },
+  currentQuestionEliminated: [],
+  currentHintVisible: false,
+  answeredCurrent: false,
+  lastResult: null, // { correct, selectedIndex, pointsEarned, timedOut }
+  history: [], // array of { questionId, levelId, correct, selectedIndex, pointsEarned, timeSpent }
+  bestScore: 0,
+  highestLevelConquered: 0
+};
+
+let timerRaf = null;
+let timerInterval = null;
+let questionStartMs = 0;
+let remainingSeconds = ROUND_SECONDS;
+let confettiRaf = null;
+let reviewFilter = `all`;
+let dimTimeout = null;
+
+function resolveToken(tokenName) {
+  return getComputedStyle(document.documentElement).getPropertyValue(tokenName).trim();
+}
+
+function formatQuestionHtml(text) {
+  if (text.indexOf(`{[Vcn`) !== -1) {
+    return `¿Cuál es la expresión matemática despejada para el Valor del Inmueble (V<sub>i</sub>) en el Modelo Mandelblatt-Camacaro?`;
+  }
+  return text
+    .replace(/\bVi\b/g, `V<sub>i</sub>`)
+    .replace(/\bVt\b/g, `V<sub>t</sub>`)
+    .replace(/\bVc\b/g, `V<sub>c</sub>`)
+    .replace(/\bVcn\b/g, `V<sub>cn</sub>`)
+    .replace(/\bVme\b/g, `V<sub>me</sub>`)
+    .replace(/\bCt\b/g, `C<sub>t</sub>`)
+    .replace(/\bFr\b/g, `F<sub>r</sub>`)
+    .replace(/\bea\b/g, `e<sub>a</sub>`)
+    .replace(/\bvu\b/g, `v<sub>u</sub>`)
+    .replace(/\bCUC\b/g, `CUC`)
+    .replace(/\bCH\b/g, `CH`)
+    .replace(/\bRAc\/At\b/g, `R<sub>Ac/At</sub>`);
+}
+
+function formatOptionHtml(text) {
+  if (text === `Vi = {[Vcn × (1 - δ × Fr) + Vme] × FC} / (1 - C × FC)`) {
+    return `<span class="math-expr">V<sub>i</sub> = <span class="frac"><span class="frac-num">[V<sub>cn</sub> &times; (1 &minus; &delta; &times; F<sub>r</sub>) + V<sub>me</sub>] &times; FC</span><span class="frac-den">1 &minus; C &times; FC</span></span></span>`;
+  }
+  if (text === `Vi = [Vcn × (1 - δ × Fr)] / (1 + C × FC)`) {
+    return `<span class="math-expr">V<sub>i</sub> = <span class="frac"><span class="frac-num">V<sub>cn</sub> &times; (1 &minus; &delta; &times; F<sub>r</sub>)</span><span class="frac-den">1 + C &times; FC</span></span></span>`;
+  }
+  if (text === `Vi = (Vcn × Fr + Vme) / (FC - C)`) {
+    return `<span class="math-expr">V<sub>i</sub> = <span class="frac"><span class="frac-num">V<sub>cn</sub> &times; F<sub>r</sub> + V<sub>me</sub></span><span class="frac-den">FC &minus; C</span></span></span>`;
+  }
+  return text
+    .replace(/\bVi\b/g, `V<sub>i</sub>`)
+    .replace(/\bVcn\b/g, `V<sub>cn</sub>`)
+    .replace(/\bVme\b/g, `V<sub>me</sub>`)
+    .replace(/\bFr\b/g, `F<sub>r</sub>`)
+    .replace(/\bCt\b/g, `C<sub>t</sub>`)
+    .replace(/\bea\b/g, `e<sub>a</sub>`)
+    .replace(/\bvu\b/g, `v<sub>u</sub>`)
+    .replace(/\bRAc\/At\b/g, `R<sub>Ac/At</sub>`);
+}
+
+/* Golden Odometer Rendering */
+function initOdometer() {
+  const container = document.getElementById(`odometer-digits`);
+  if (!container) return;
+  let html = ``;
+  for (let i = 0; i < 5; i++) {
+    let cells = ``;
+    for (let d = 0; d <= 9; d++) {
+      cells += `<span class="digit-cell">${d}</span>`;
     }
-    const fmtIn=x=>new Intl.NumberFormat('de-DE',{minimumFractionDigits:2,maximumFractionDigits:10}).format(x);
-    function readNum(id){const el=document.getElementById(id);const x=Number(el.dataset.raw);return Number.isFinite(x)?x:0;}
-    document.querySelectorAll('input[data-num]').forEach(el=>{
-        el.dataset.raw=String(parseNum(el));
-        el.value=fmtIn(Number(el.dataset.raw));
-        el.addEventListener('focus',()=>{el.value=String(el.dataset.raw).replace('.',',');el.select();});
-        el.addEventListener('input',()=>{el.dataset.raw=String(parseNum(el));});
-        el.addEventListener('blur',()=>{el.value=fmtIn(Number(el.dataset.raw));});
-    });
+    html += `<span class="digit-window"><span class="digit-strip" id="odo-strip-${i}">${cells}</span></span>`;
+  }
+  html += `<span class="odometer-unit">PTS</span>`;
+  container.innerHTML = html;
+  updateOdometer(gameState.score);
+}
 
-    // --- VALORES VISIBLES EN LOS GRÁFICOS ---
-    const pluginValores={
-        id:'valores',
-        afterDatasetsDraw(chart,args,opts){
-            if(!opts||!opts.fmt) return;
-            const {ctx,chartArea}=chart, horiz=chart.options.indexAxis==='y';
-            ctx.save(); ctx.font="bold 11px 'JetBrains Mono',Consolas,monospace"; ctx.textBaseline='middle';
-            chart.data.datasets.forEach((ds,di)=>{
-                const meta=chart.getDatasetMeta(di); if(meta.hidden) return;
-                const step=(!horiz&&meta.data.length&&meta.data[0].width>0)?Math.max(1,Math.ceil(34/meta.data[0].width)):1;
-                meta.data.forEach((bar,i)=>{
-                    const raw=ds.data[i]; if(raw===null||raw===undefined) return;
-                    const put=(txt,x,y,al)=>{
-                        const w=ctx.measureText(txt).width;
-                        let ax=x, a=al, col='#222';
-                        if(a==='left'&&x+w>chart.width-2){a='right';ax=x-8;col='#fff';}
-                        if(a==='right'&&ax-w<2){a='left';ax=x+8;col='#fff';}
-                        ctx.fillStyle=col; ctx.textAlign=a; ctx.fillText(txt,ax,y);
-                    };
-                    if(horiz){
-                        if(Array.isArray(raw)){
-                            const lo=Math.min(bar.x,bar.base), hi=Math.max(bar.x,bar.base);
-                            put(opts.fmt(raw[0],i,di),lo-4,bar.y,'right');
-                            put(opts.fmt(raw[1],i,di),hi+4,bar.y,'left');
-                        }else{
-                            put(opts.fmt(raw,i,di),raw>=0?bar.x+4:bar.x-4,bar.y,raw>=0?'left':'right');
-                        }
-                    }else if(raw>0 && i%step===0){
-                        ctx.fillStyle='#222'; ctx.textAlign='center'; ctx.textBaseline='bottom';
-                        ctx.fillText(opts.fmt(raw,i,di),bar.x,bar.y-3); ctx.textBaseline='middle';
-                    }
-                });
-            });
-            ctx.restore();
-        }
-    };
-    Chart.register(pluginValores);
+function updateOdometer(scoreValue) {
+  const padded = String(Math.max(0, Math.min(99999, Math.round(scoreValue)))).padStart(5, `0`);
+  for (let i = 0; i < 5; i++) {
+    const strip = document.getElementById(`odo-strip-${i}`);
+    if (!strip) continue;
+    const digit = parseInt(padded[i], 10) || 0;
+    strip.style.transform = `translateY(-${digit * 10}%)`;
+  }
+}
 
-    // --- RANGO POR DEFECTO: ±10 % al cambiar el valor "Más prob." (el usuario puede modificarlo después) ---
-    const AUTO_ENTEROS = ['ea', 'vu'];                 // años: entero más próximo (13,5 → 14; 16,5 → 17; 14,4 → 14)
-    const AUTO_DEC = { Cuc: 2, Fc: 4, Ct: 4, CH: 4 };  // resto de variables: decimales conservados
-    function setNum(id, x) { const el = document.getElementById(id); el.dataset.raw = String(x); el.value = fmtIn(x); }
-    function autoRango(id) {
-        const b = readNum('base_' + id);
-        const f = Math.pow(10, AUTO_DEC[id] || 0);
-        const r = x => AUTO_ENTEROS.includes(id) ? Math.round(x + 1e-9) : Math.round(x * f + 1e-9) / f;
-        const lo = r(b * 0.9), hi = r(b * 1.1);
-        setNum('min_' + id, Math.min(lo, hi));
-        setNum('max_' + id, Math.max(lo, hi));
-    }
-    ['Cuc', 'Fc', 'Ct', 'ea', 'vu', 'CH'].forEach(id => {
-        document.getElementById('base_' + id).addEventListener('change', () => autoRango(id));
-    });
+/* Level Mastery Calculation */
+function getLevelStatus(levelId) {
+  const levelQuestions = QUESTIONS.filter((q) => q.levelId === levelId);
+  const levelHistory = gameState.history.filter((h) => h.levelId === levelId);
+  const hits = levelHistory.filter((h) => h.correct).length;
+  const completed = levelHistory.length === levelQuestions.length;
+  const conquered = completed && hits >= 2;
+  return {
+    total: levelQuestions.length,
+    answered: levelHistory.length,
+    hits: hits,
+    completed: completed,
+    conquered: conquered,
+    records: levelHistory
+  };
+}
 
-    const fNum = (num, decimals = 2) => new Intl.NumberFormat('de-DE', { minimumFractionDigits: decimals, maximumFractionDigits: decimals }).format(num);
+function getConqueredCount() {
+  let count = 0;
+  for (let i = 0; i < LEVELS.length; i++) {
+    if (getLevelStatus(LEVELS[i].id).conquered) count++;
+  }
+  return count;
+}
 
-    // Clasificación (curtosis en exceso, normal = 0). Tolerancia ±0,10 para considerar la forma normal/simétrica.
-    const TOL_FORMA = 0.10;
-    const tipoAsimetria = a => Math.abs(a) < TOL_FORMA ? 'Simetría' : (a < 0 ? 'Asimetría negativa' : 'Asimetría positiva');
-    const tipoCurtosis  = k => Math.abs(k) < TOL_FORMA ? 'Mesocúrtica' : (k < 0 ? 'Platicúrtica' : 'Leptocúrtica');
+function getHighestConqueredLevelObj() {
+  let highest = null;
+  for (let i = 0; i < LEVELS.length; i++) {
+    if (getLevelStatus(LEVELS[i].id).conquered) highest = LEVELS[i];
+  }
+  return highest;
+}
 
-    const VARS = ['Cuc', 'Fc', 'Ct', 'ea', 'vu', 'CH'];
-    const ETIQUETAS = {
-        Cuc: 'Cuc: Costo unitario constr.',
-        Fc:  'Fc: Factor comercialización',
-        Ct:  'Ct: Contribución tierra',
-        ea:  'ea: Edad aparente',
-        vu:  'vu: Vida útil',
-        CH:  'CH: Factor Heidecke'
-    };
+function renderLadder() {
+  const listEl = document.getElementById(`ladder-list`);
+  const summaryEl = document.getElementById(`ladder-summary`);
+  if (!listEl) return;
 
-    // --- GENERADORES ESTOCÁSTICOS ---
-    function randUniform(min, max) { return Math.random() * (max - min) + min; }
+  const currentQuestion = QUESTIONS[gameState.currentIndex];
+  const activeLevelId = gameState.phase === `playing` && currentQuestion ? currentQuestion.levelId : 0;
+  const conqueredTotal = getConqueredCount();
 
-    function randNormal(mean, std) {
-        let u = 1 - Math.random(); 
-        let v = Math.random();
-        let z = Math.sqrt(-2.0 * Math.log(u)) * Math.cos(2.0 * Math.PI * v);
-        return z * std + mean;
-    }
+  if (summaryEl) {
+    summaryEl.textContent = `${conqueredTotal} / 4 niveles`;
+  }
 
-    // Normal truncada a [min, max] (con σ = (max-min)/6 casi no altera la forma,
-    // pero evita valores absurdos como una vida útil negativa)
-    function randNormalTruncada(mean, std, min, max) {
-        if (std <= 0) return mean;
-        for (let i = 0; i < 50; i++) {
-            const x = randNormal(mean, std);
-            if (x >= min && x <= max) return x;
-        }
-        return Math.min(max, Math.max(min, mean));
-    }
+  let html = ``;
+  for (let i = 0; i < LEVELS.length; i++) {
+    const lvl = LEVELS[i];
+    const st = getLevelStatus(lvl.id);
+    const isActive = activeLevelId === lvl.id;
+    let stateClass = ``;
+    if (st.conquered) stateClass = `is-conquered`;
+    else if (isActive) stateClass = `is-active`;
+    else if (st.completed) stateClass = `is-attempted`;
 
-    function randTriangular(min, max, mode) {
-        if (max <= min) return min;
-        let u = Math.random();
-        let c = (mode - min) / (max - min);
-        if (u <= c) return min + Math.sqrt(u * (max - min) * (mode - min));
-        return max - Math.sqrt((1 - u) * (max - min) * (max - mode));
-    }
-
-    // Algoritmo de Johnk para Distribución Beta
-    function randBeta(alpha, beta) {
-      let u, v, w, x, y;
-      do {
-        u = Math.random(); v = Math.random();
-        x = Math.pow(u, 1 / alpha); y = Math.pow(v, 1 / beta);
-        w = x + y;
-      } while (w > 1 || w === 0);
-      return x / w;
-    }
-
-    function randBetaPert(min, max, mode) {
-      if (min === max) return min;
-      let a = 1 + 4 * ((mode - min) / (max - min));
-      let b = 1 + 4 * ((max - mode) / (max - min));
-      let betaSample = randBeta(a, b);
-      return min + betaSample * (max - min);
-    }
-
-    const getV = (id) => {
-        return {
-            dist: document.getElementById('dist_'+id).value,
-            min: readNum('min_'+id),
-            base: readNum('base_'+id),
-            max: readNum('max_'+id)
-        };
-    };
-
-    function getValorVar(p) {
-        if (p.dist === 'fija') return p.base;
-        if (p.dist === 'uniforme') return randUniform(p.min, p.max);
-        if (p.dist === 'triangular') return randTriangular(p.min, p.max, p.base);
-        if (p.dist === 'normal') {
-            let std = (p.max - p.min) / 6;
-            return randNormalTruncada(p.base, std, p.min, p.max);
-        }
-        if (p.dist === 'betapert') return randBetaPert(p.min, p.max, p.base);
-        return p.base;
-    }
-
-    // Devuelve un mensaje de error (string) o null si todo está correcto
-    function validarParametros(params) {
-        for (const k of VARS) {
-            const p = params[k];
-            if (p.dist === 'fija') {
-                if (isNaN(p.base)) return `Introduzca un valor válido en "Más prob." de ${ETIQUETAS[k]}.`;
-                continue;
-            }
-            if (isNaN(p.min) || isNaN(p.base) || isNaN(p.max)) return `Complete mínimo, más probable y máximo de ${ETIQUETAS[k]}.`;
-            if (p.min > p.max) return `En ${ETIQUETAS[k]} el mínimo no puede ser mayor que el máximo.`;
-            if ((p.dist === 'triangular' || p.dist === 'betapert') && (p.base < p.min || p.base > p.max)) {
-                return `En ${ETIQUETAS[k]} el valor más probable debe estar entre el mínimo y el máximo.`;
-            }
-        }
-        return null;
-    }
-
-    // --- EVALUACIÓN MODELO CENTRAL CON RESTRICCIÓN DE MAQUINARIA ---
-    function calcularVi(Cuc, Fc, Ct, ea, vu, CH, Ac, VmeInput, Fr) {
-        let Vcn = Ac * Cuc;
-        
-        // Límite del 10% para la maquinaria y equipos
-        let Vme = Math.min(VmeInput, Vcn * 0.10);
-        
-        // Ross-Heidecke: α = ½·(ea/vu + (ea/vu)²)   (Ec. 3.7)
-        //                δ = (1 − α)·c + α, con c = CH  (Ec. 3.6)
-        let def = ea / vu;
-        let alfa = 0.5 * (def + Math.pow(def, 2));
-        let D = Math.min(1, Math.max(0, (1 - alfa) * CH + alfa)); 
-        let num = (Vcn * (1 - (D * Fr)) + Vme) * Fc;
-        let den = 1 - (Ct * Fc);
-        return den > 0 ? num / den : 0;
-    }
-
-    // --- UTILIDADES ESTADÍSTICAS PARA LA SENSIBILIDAD ---
-    function percentil(ordenado, p) {
-        const i = Math.min(ordenado.length - 1, Math.max(0, Math.floor(ordenado.length * p)));
-        return ordenado[i];
-    }
-
-    function rangos(arr) {
-        const n = arr.length;
-        const idx = new Uint32Array(n);
-        for (let i = 0; i < n; i++) idx[i] = i;
-        idx.sort((a, b) => arr[a] - arr[b]);
-        const r = new Float64Array(n);
-        for (let i = 0; i < n; i++) r[idx[i]] = i;
-        return r;
-    }
-
-    function pearson(x, y) {
-        const n = x.length;
-        let mx = 0, my = 0;
-        for (let i = 0; i < n; i++) { mx += x[i]; my += y[i]; }
-        mx /= n; my /= n;
-        let sxy = 0, sxx = 0, syy = 0;
-        for (let i = 0; i < n; i++) {
-            const dx = x[i] - mx, dy = y[i] - my;
-            sxy += dx * dy; sxx += dx * dx; syy += dy * dy;
-        }
-        return (sxx > 0 && syy > 0) ? sxy / Math.sqrt(sxx * syy) : 0;
-    }
-
-    function ejecutarSimulacion() {
-        try {
-            const iteraciones = parseInt(document.getElementById('n_pruebas').value);
-            const confNivel = parseFloat(document.getElementById('n_confianza').value);
-            
-            const Ac = readNum('v_Ac');
-            const At = readNum('v_At');
-            const Fr = readNum('v_Fr');
-            const VmeBase = readNum('base_Vme');
-
-            const params = {};
-            VARS.forEach(k => params[k] = getV(k));
-
-            const errorParam = validarParametros(params);
-            if (errorParam) { alert(errorParam); return; }
-
-            if (params.Ct.base * params.Fc.base >= 1) {
-                alert("Error: El producto de los valores base de Ct y Fc debe ser estrictamente menor a 1.");
-                return;
-            }
-
-            const base = {};
-            VARS.forEach(k => base[k] = params[k].base);
-
-            const viDe = (o) => (o.Ct * o.Fc < 1)
-                ? calcularVi(o.Cuc, o.Fc, o.Ct, o.ea, o.vu, o.CH, Ac, VmeBase, Fr)
-                : NaN;
-
-            const viBase = viDe(base);
-            const vutBase = (viBase * base.Ct) / At;
-
-            // Se conservan las muestras de entrada y salida (sin ordenar) para el análisis de sensibilidad
-            const muestras = {};
-            VARS.forEach(k => muestras[k] = new Float64Array(iteraciones));
-            const salidas = new Float64Array(iteraciones);
-            let sum = 0;
-
-            for (let i = 0; i < iteraciones; i++) {
-                let s;
-                let validSample = false;
-                let attempts = 0;
-                
-                do {
-                    s = {};
-                    VARS.forEach(k => s[k] = getValorVar(params[k]));
-                    
-                    attempts++;
-                    if (attempts > 500) {
-                        alert("Los rangos de Ct y Fc generan combinaciones donde Ct*Fc >= 1 constantemente. Ajuste los parámetros.");
-                        return;
-                    }
-                    if ((s.Ct * s.Fc) < 1) validSample = true;
-                } while (!validSample);
-
-                const val = calcularVi(s.Cuc, s.Fc, s.Ct, s.ea, s.vu, s.CH, Ac, VmeBase, Fr);
-                VARS.forEach(k => muestras[k][i] = s[k]);
-                salidas[i] = val;
-                sum += val;
-            }
-
-            const resultados = salidas.slice().sort();
-            let media = sum / iteraciones;
-            let mediana = resultados[Math.floor(iteraciones / 2)];
-            let min = resultados[0];
-            let max = resultados[iteraciones - 1];
-            let rango = max - min;
-
-            let sumSq = 0, sumCu3 = 0, sumCu4 = 0;
-            for (let i = 0; i < iteraciones; i++) {
-                let diff = resultados[i] - media;
-                sumSq += diff * diff;
-            }
-            let varianza = sumSq / (iteraciones - 1);
-            let std = Math.sqrt(varianza);
-            let cv = media !== 0 ? (std / media) * 100 : 0;
-
-            let sesgo = 0, curtosis = 0;
-            if (std > 0) {
-                for (let i = 0; i < iteraciones; i++) {
-                    let z = (resultados[i] - media) / std;
-                    sumCu3 += Math.pow(z, 3);
-                    sumCu4 += Math.pow(z, 4);
-                }
-                sesgo = (iteraciones / ((iteraciones - 1) * (iteraciones - 2))) * sumCu3;
-                curtosis = (sumCu4 / iteraciones) - 3;
-            }
-
-            let alpha = (1 - confNivel) / 2;
-            let pMin = percentil(resultados, alpha);
-            let pMax = percentil(resultados, 1 - alpha);
-
-            document.getElementById('empty-state').style.display = 'none';
-            document.getElementById('resultados-ui').style.display = 'block';
-            
-            document.getElementById('txt-npruebas').innerText = fNum(iteraciones, 0) + " pruebas";
-            document.getElementById('txt-vi-base').innerText = fNum(viBase);
-            document.getElementById('txt-vut-base').innerText = fNum(vutBase);
-
-            document.getElementById('h_media').innerText = fNum(media, 1);
-            document.getElementById('h_mediana').innerText = fNum(mediana, 1);
-            document.getElementById('h_std').innerText = fNum(std, 2);
-            document.getElementById('h_cv').innerText = fNum(cv, 2) + '%';
-            document.getElementById('h_min').innerText = fNum(min, 2);
-            document.getElementById('h_max').innerText = fNum(max, 2);
-
-            document.getElementById('txt-conf-title').innerText = Math.round(confNivel * 100) + '%';
-            document.getElementById('txt-conf-sens').innerText = Math.round(confNivel * 100) + '%';
-            document.getElementById('t_min').innerText = fNum(pMin);
-            document.getElementById('t_med').innerText = fNum(media);
-            document.getElementById('t_max').innerText = fNum(pMax);
-            document.getElementById('t_cv').innerText = fNum(cv, 2) + '%';
-
-            document.getElementById('s_pruebas').innerText = fNum(iteraciones, 0);
-            document.getElementById('s_base').innerText = fNum(viBase);
-            document.getElementById('s_media').innerText = fNum(media);
-            document.getElementById('s_mediana').innerText = fNum(mediana);
-            document.getElementById('s_std').innerText = fNum(std);
-            document.getElementById('s_var').innerText = fNum(varianza);
-            document.getElementById('s_sesgo').innerText = fNum(sesgo, 4) + ' — ' + tipoAsimetria(sesgo);
-            document.getElementById('s_curtosis').innerText = fNum(curtosis, 2) + ' — ' + tipoCurtosis(curtosis);
-            document.getElementById('s_cv').innerText = fNum(cv, 2) + '%';
-            document.getElementById('s_min').innerText = fNum(min);
-            document.getElementById('s_max').innerText = fNum(max);
-            document.getElementById('s_rango').innerText = fNum(rango);
-
-            crearHistograma(resultados, min, max, pMin, pMax, media);
-
-            // ---------- SENSIBILIDAD ----------
-            const dPct = (v) => (isNaN(v) || viBase <= 0) ? 0 : ((v - viBase) / viBase) * 100;
-
-            // C. Ceteris paribus ±10% (bilateral, solo depende de los valores base)
-            const sens10 = VARS.map(k => ({
-                nombre: ETIQUETAS[k],
-                menos: dPct(viDe({ ...base, [k]: base[k] * 0.90 })),
-                mas:   dPct(viDe({ ...base, [k]: base[k] * 1.10 }))
-            }));
-            sens10.sort((a, b) => Math.max(Math.abs(b.menos), Math.abs(b.mas)) - Math.max(Math.abs(a.menos), Math.abs(a.mas)));
-
-            // A. Recorrido de cada variable por su propio rango declarado (percentiles de su distribución)
-            const sensRango = VARS.map(k => {
-                const orden = muestras[k].slice().sort();
-                const qLo = percentil(orden, alpha);
-                const qHi = percentil(orden, 1 - alpha);
-                const pLo = dPct(viDe({ ...base, [k]: qLo }));
-                const pHi = dPct(viDe({ ...base, [k]: qHi }));
-                return { nombre: ETIQUETAS[k], qLo, qHi, pLo, pHi, ancho: Math.abs(pHi - pLo) };
-            });
-            sensRango.sort((a, b) => b.ancho - a.ancho);
-
-            // B. Contribución a la varianza (correlación de rangos de Spearman)
-            const rSalida = rangos(salidas);
-            const corr = VARS.map(k => {
-                const orden0 = muestras[k];
-                let constante = true;
-                for (let i = 1; i < orden0.length; i++) { if (orden0[i] !== orden0[0]) { constante = false; break; } }
-                const r = constante ? 0 : pearson(rangos(muestras[k]), rSalida);
-                return { nombre: ETIQUETAS[k], r };
-            });
-            const sumaR2 = corr.reduce((a, c) => a + c.r * c.r, 0);
-            const contrib = corr.map(c => ({
-                nombre: c.nombre,
-                r: c.r,
-                pct: sumaR2 > 0 ? Math.sign(c.r) * (c.r * c.r / sumaR2) * 100 : 0
-            }));
-            contrib.sort((a, b) => Math.abs(b.pct) - Math.abs(a.pct));
-
-            crearTornadoRango(sensRango);
-            crearTornadoVar(contrib);
-            crearTornado10(sens10);
-            
-        } catch (error) {
-            console.error(error);
-            alert("Ha ocurrido un error en la simulación. Verifique que los campos tengan valores correctos.");
-        }
+    let pipsHtml = ``;
+    for (let p = 0; p < st.total; p++) {
+      let pipClass = ``;
+      if (p < st.records.length) {
+        pipClass = st.records[p].correct ? `is-hit` : `is-miss`;
+      } else if (isActive && p === st.records.length && !gameState.answeredCurrent) {
+        pipClass = `is-current`;
+      }
+      pipsHtml += `<span class="pip ${pipClass}"></span>`;
     }
 
-    function crearHistograma(data, min, max, pMin, pMax, media) {
-        if(histogramaChart) histogramaChart.destroy();
-        const bins = 50;
-        let width = (max - min) / bins;
-        if (!(width > 0)) width = 1; // todas las variables fijas: un solo valor
-        let freq = new Array(bins).fill(0);
-        let labels = [];
-        let bgColors = [];
+    let statusText = `${st.hits}/${st.total} aciertos`;
+    if (st.conquered) statusText = `Escalón conquistado`;
+    else if (st.completed) statusText = `Reforzar (${st.hits}/${st.total})`;
+    else if (isActive) statusText = `En juego (${st.hits}/${st.total})`;
 
-        for(let i=0; i<data.length; i++){
-            let idx = Math.floor((data[i] - min) / width);
-            if(idx >= bins) idx = bins - 1;
-            freq[idx]++;
-        }
-        
-        for(let i=0; i<bins; i++){
-            let binCenter = min + (i * width) + (width / 2);
-            labels.push(fNum(min + (i*width), 0));
-            
-            if (binCenter >= pMin && binCenter <= pMax) {
-                bgColors.push('#1C456B'); 
-            } else {
-                bgColors.push('#B9CEDB'); 
-            }
-        }
+    html += `
+      <li class="ladder-rung ${stateClass}">
+        <div class="rung-top">
+          <span class="rung-level">Nivel ${lvl.id} · ${lvl.name}</span>
+          <span class="rung-pts">${lvl.pointsPerQuestion.toLocaleString(`es-VE`)} pts</span>
+        </div>
+        <div class="rung-name">${lvl.subtitle}</div>
+        <div class="rung-pips">
+          <div class="pips-row">${pipsHtml}</div>
+          <span class="rung-status">${statusText}</span>
+        </div>
+      </li>
+    `;
+  }
+  listEl.innerHTML = html;
+}
 
-        const pluginLineaMedia = {
-            id: 'pluginLineaMedia',
-            afterDraw: (chart) => {
-                const ctx = chart.ctx;
-                const xAxis = chart.scales.x;
-                const yAxis = chart.scales.y;
-                const porcentajeMedia = max > min ? (media - min) / (max - min) : 0.5;
-                const posMedia = xAxis.left + (porcentajeMedia * xAxis.width);
+/* Stage Visual Effects */
+function clearStageEffects() {
+  document.body.classList.remove(`stage-correct`, `stage-dimmed`);
+  const panel = document.getElementById(`stage-panel`);
+  if (panel) panel.classList.remove(`is-correct`, `is-wrong`);
+  if (dimTimeout) {
+    clearTimeout(dimTimeout);
+    dimTimeout = null;
+  }
+}
 
-                ctx.save();
-                ctx.beginPath();
-                ctx.setLineDash([4, 4]);
-                ctx.moveTo(posMedia, yAxis.top);
-                ctx.lineTo(posMedia, yAxis.bottom);
-                ctx.lineWidth = 1.5;
-                ctx.strokeStyle = '#333333';
-                ctx.stroke();
-                ctx.restore();
-            }
-        };
+function triggerCorrectEffects() {
+  clearStageEffects();
+  document.body.classList.add(`stage-correct`);
+  const panel = document.getElementById(`stage-panel`);
+  if (panel) panel.classList.add(`is-correct`);
+  launchPaperConfetti();
+}
 
-        const ctx = document.getElementById('histograma').getContext('2d');
-        histogramaChart = new Chart(ctx, {
-            type: 'bar',
-            data: {
-                labels: labels,
-                datasets: [{
-                    label: 'Frecuencia',
-                    data: freq,
-                    backgroundColor: bgColors,
-                    barPercentage: 1.0,
-                    categoryPercentage: 0.95
-                }]
-            },
-            plugins: [pluginLineaMedia],
-            options: {
-                responsive: true,
-                plugins: {
-                    legend: {display: false},
-                    valores: { fmt: v => fNum(v, 0) },
-                    title: { display: true, text: 'Distribución del Valor del Inmueble (UM)', align: 'start', font: {family: "'Segoe UI', sans-serif", weight: 'normal'}, color: '#666' }
-                },
-                scales: {
-                    x: { ticks: {maxTicksLimit: 6, font: {family: "monospace", size: 10}} },
-                    y: { ticks: {maxTicksLimit: 5, font: {family: "monospace", size: 10}} }
-                }
-            }
-        });
-    }
+function triggerWrongEffects() {
+  clearStageEffects();
+  document.body.classList.add(`stage-dimmed`);
+  const panel = document.getElementById(`stage-panel`);
+  if (panel) panel.classList.add(`is-wrong`);
+  dimTimeout = setTimeout(function () {
+    document.body.classList.remove(`stage-dimmed`);
+  }, 1000);
+}
 
-    const escalaPct = (titulo) => ({
-        grace: '15%',
-        title: { display: true, text: titulo, font: {family: "'Segoe UI', sans-serif", size: 11} },
-        ticks: { callback: function(v){ return v + '%'; }, font: {family: "monospace", size: 10} }
-    });
-    const escalaEtiquetas = { ticks: { font: {family: "'Segoe UI', sans-serif", size: 11} }, grid: { display: false } };
+function launchPaperConfetti() {
+  const canvas = document.getElementById(`confetti-canvas`);
+  if (!canvas) return;
+  if (window.matchMedia && window.matchMedia(`(prefers-reduced-motion: reduce)`).matches) {
+    return;
+  }
+  const ctx = canvas.getContext(`2d`);
+  if (!ctx) return;
 
-    // A. Barras flotantes: de Vi(percentil inferior) a Vi(percentil superior)
-    function crearTornadoRango(items) {
-        if (tornadoRangoChart) tornadoRangoChart.destroy();
-        const ctx = document.getElementById('tornadoRango').getContext('2d');
-        tornadoRangoChart = new Chart(ctx, {
-            type: 'bar',
-            data: {
-                labels: items.map(x => x.nombre),
-                datasets: [{
-                    data: items.map(x => [Math.min(x.pLo, x.pHi), Math.max(x.pLo, x.pHi)]),
-                    backgroundColor: '#1C456B',
-                    minBarLength: 2
-                }]
-            },
-            options: {
-                indexAxis: 'y',
-                responsive: true,
-                plugins: {
-                    legend: { display: false },
-                    valores: { fmt: v => fNum(v, 2) + '%' },
-                    tooltip: { callbacks: { label: function(c) {
-                        const it = items[c.dataIndex];
-                        return [
-                            'Variable: ' + fNum(it.qLo, 4) + ' → ' + fNum(it.qHi, 4),
-                            'Efecto en Vi: ' + fNum(it.pLo, 2) + '% → ' + fNum(it.pHi, 2) + '%'
-                        ];
-                    } } }
-                },
-                scales: { x: escalaPct('Variación de Vi respecto al caso base (%)'), y: escalaEtiquetas }
-            }
-        });
-    }
+  canvas.width = window.innerWidth;
+  canvas.height = window.innerHeight;
 
-    // B. Contribución a la varianza con signo
-    function crearTornadoVar(items) {
-        if (tornadoVarChart) tornadoVarChart.destroy();
-        const ctx = document.getElementById('tornadoVar').getContext('2d');
-        tornadoVarChart = new Chart(ctx, {
-            type: 'bar',
-            data: {
-                labels: items.map(x => x.nombre),
-                datasets: [{
-                    data: items.map(x => x.pct),
-                    backgroundColor: items.map(x => x.pct >= 0 ? '#1C456B' : '#B8623B'),
-                    minBarLength: 2
-                }]
-            },
-            options: {
-                indexAxis: 'y',
-                responsive: true,
-                plugins: {
-                    legend: { display: false },
-                    valores: { fmt: v => fNum(v, 1) + '%' },
-                    tooltip: { callbacks: { label: function(c) {
-                        const it = items[c.dataIndex];
-                        return ['Contribución: ' + fNum(it.pct, 1) + '%', 'Correlación de rangos: ' + fNum(it.r, 3)];
-                    } } }
-                },
-                scales: { x: escalaPct('Contribución a la varianza de Vi (%)'), y: escalaEtiquetas }
-            }
-        });
-    }
+  const palette = [
+    resolveToken(`--primary`),
+    resolveToken(`--primary-bright`),
+    resolveToken(`--tertiary`),
+    resolveToken(`--positive`),
+    resolveToken(`--on-surface`)
+  ];
 
-    // C. Ceteris paribus ±10% (bilateral)
-    function crearTornado10(items) {
-        if (tornado10Chart) tornado10Chart.destroy();
-        const ctx = document.getElementById('tornado10').getContext('2d');
-        tornado10Chart = new Chart(ctx, {
-            type: 'bar',
-            data: {
-                labels: items.map(x => x.nombre),
-                datasets: [
-                    { label: 'Variable −10%', data: items.map(x => x.menos), backgroundColor: '#B8623B', grouped: false, barPercentage: 0.7 },
-                    { label: 'Variable +10%', data: items.map(x => x.mas),   backgroundColor: '#1C456B', grouped: false, barPercentage: 0.7 }
-                ]
-            },
-            options: {
-                indexAxis: 'y',
-                responsive: true,
-                plugins: {
-                    legend: { display: true, position: 'bottom' },
-                    valores: { fmt: v => fNum(v, 2) + '%' },
-                    tooltip: { callbacks: { label: function(c) { return c.dataset.label + ': ' + fNum(c.raw, 2) + '% en Vi'; } } }
-                },
-                scales: { x: escalaPct('Variación de Vi respecto al caso base (%)'), y: escalaEtiquetas }
-            }
-        });
-    }
-</script>
-
-<div id="cap7Modal" role="dialog" aria-label="Capítulo 7">
-  <div id="cap7Bar">
-    <span>CAPÍTULO 7 · SIMULACIÓN DE ESCENARIOS</span><span class="sp"></span>
-    <span id="cap7Info"></span>
-    <button id="cap7Menos" title="Reducir">−</button><button id="cap7Mas" title="Ampliar">+</button>
-    <button id="cap7Cerrar">Cerrar ✕</button>
-  </div>
-  <div id="cap7Pages"><div id="cap7Msg">Cargando capítulo…</div></div>
-</div>
-<script>
-(function(){
-  const PDF_URL='Capitulo_7.pdf';
-  const PDFJS='https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js';
-  const WORKER='https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';
-  const modal=document.getElementById('cap7Modal'), box=document.getElementById('cap7Pages'), info=document.getElementById('cap7Info');
-  let pdf=null, zoom=1, token=0;
-
-  function loadLib(){
-    return new Promise((ok,fail)=>{
-      if(window.pdfjsLib) return ok();
-      const sc=document.createElement('script'); sc.src=PDFJS; sc.onload=ok; sc.onerror=()=>fail(new Error('pdfjs'));
-      document.head.appendChild(sc);
+  const pieces = [];
+  const count = 85;
+  for (let i = 0; i < count; i++) {
+    pieces.push({
+      x: canvas.width * (0.2 + Math.random() * 0.6),
+      y: -12 - Math.random() * 140,
+      w: 7 + Math.random() * 7,
+      h: 4 + Math.random() * 5,
+      vx: (Math.random() - 0.5) * 5.2,
+      vy: 3.4 + Math.random() * 4.2,
+      rot: Math.random() * Math.PI * 2,
+      vrot: (Math.random() - 0.5) * 0.2,
+      color: palette[i % palette.length],
+      alpha: 1
     });
   }
-  async function renderAll(){
-    if(!pdf) return;
-    const my=++token;
-    box.innerHTML='';
-    const w=Math.min(box.clientWidth-24, 1000)*zoom, dpr=window.devicePixelRatio||1;
-    for(let i=1;i<=pdf.numPages;i++){
-      if(my!==token) return;
-      const page=await pdf.getPage(i);
-      const base=page.getViewport({scale:1});
-      const vp=page.getViewport({scale:(w/base.width)*dpr});
-      const cv=document.createElement('canvas');
-      cv.width=vp.width; cv.height=vp.height; cv.style.width=(vp.width/dpr)+'px'; cv.style.height=(vp.height/dpr)+'px';
-      cv.draggable=false; box.appendChild(cv);
-      await page.render({canvasContext:cv.getContext('2d'),viewport:vp}).promise;
-      info.textContent=pdf.numPages+' páginas';
+
+  if (confettiRaf) cancelAnimationFrame(confettiRaf);
+  const start = performance.now();
+
+  function step(now) {
+    const elapsed = now - start;
+    ctx.clearRect(0, 0, canvas.width, canvas.height);
+    let alive = false;
+    for (let i = 0; i < pieces.length; i++) {
+      const p = pieces[i];
+      p.x += p.vx;
+      p.y += p.vy;
+      p.vy += 0.06;
+      p.rot += p.vrot;
+      if (elapsed > 1400) {
+        p.alpha = Math.max(0, p.alpha - 0.025);
+      }
+      if (p.y < canvas.height + 24 && p.alpha > 0.02) {
+        alive = true;
+        ctx.save();
+        ctx.globalAlpha = p.alpha;
+        ctx.translate(p.x, p.y);
+        ctx.rotate(p.rot);
+        ctx.fillStyle = p.color;
+        ctx.fillRect(-p.w / 2, -p.h / 2, p.w, p.h);
+        ctx.restore();
+      }
+    }
+    if (alive && elapsed < 2900) {
+      confettiRaf = requestAnimationFrame(step);
+    } else {
+      ctx.clearRect(0, 0, canvas.width, canvas.height);
+      confettiRaf = null;
     }
   }
-  async function abrir(e){
-    e.preventDefault();
-    modal.classList.add('open'); document.body.style.overflow='hidden';
-    if(pdf){ return; }
-    box.innerHTML='<div id="cap7Msg">Cargando capítulo…</div>';
-    try{
-      await loadLib();
-      pdfjsLib.GlobalWorkerOptions.workerSrc=WORKER;
-      const r=await fetch(PDF_URL); if(!r.ok) throw new Error('HTTP '+r.status);
-      pdf=await pdfjsLib.getDocument({data:await r.arrayBuffer()}).promise;
-      renderAll();
-    }catch(err){
-      box.innerHTML='<div id="cap7Msg">No se pudo cargar el capítulo ('+err.message+'). Verifique que el archivo '+PDF_URL+' esté en el repositorio.</div>';
+  confettiRaf = requestAnimationFrame(step);
+}
+
+/* Timer Logic */
+function stopTimer() {
+  if (timerInterval) {
+    clearInterval(timerInterval);
+    timerInterval = null;
+  }
+  if (timerRaf) {
+    cancelAnimationFrame(timerRaf);
+    timerRaf = null;
+  }
+}
+
+function startTimer() {
+  stopTimer();
+  remainingSeconds = ROUND_SECONDS;
+  questionStartMs = performance.now();
+  updateTimerVisual(ROUND_SECONDS);
+
+  timerInterval = setInterval(function () {
+    const elapsedSec = (performance.now() - questionStartMs) / 1000;
+    const left = Math.max(0, ROUND_SECONDS - elapsedSec);
+    remainingSeconds = left;
+    updateTimerVisual(left);
+    if (left <= 0) {
+      stopTimer();
+      handleTimeOut();
+    }
+  }, 80);
+}
+
+function updateTimerVisual(secondsLeft) {
+  const wrap = document.getElementById(`timer-wrap`);
+  const ring = document.getElementById(`timer-ring`);
+  const readout = document.getElementById(`timer-readout`);
+  if (!wrap || !ring || !readout) return;
+
+  const radius = 27;
+  const circumference = 2 * Math.PI * radius;
+  const ratio = Math.max(0, Math.min(1, secondsLeft / ROUND_SECONDS));
+  ring.style.strokeDasharray = `${circumference}`;
+  ring.style.strokeDashoffset = `${circumference * (1 - ratio)}`;
+
+  const displaySec = Math.ceil(secondsLeft);
+  readout.textContent = `${displaySec}`;
+
+  wrap.classList.remove(`is-warning`, `is-danger`);
+  if (secondsLeft <= 4) {
+    wrap.classList.add(`is-danger`);
+  } else if (secondsLeft <= 8) {
+    wrap.classList.add(`is-warning`);
+  }
+}
+
+/* Rendering Views */
+function renderStage() {
+  const stage = document.getElementById(`stage-panel`);
+  const resetBtn = document.getElementById(`btn-reset-header`);
+  if (!stage) return;
+
+  if (resetBtn) {
+    resetBtn.style.display = gameState.phase === `playing` ? `inline-flex` : `none`;
+    resetBtn.dataset.armed = `false`;
+    resetBtn.textContent = `Reiniciar`;
+  }
+
+  if (gameState.phase === `welcome`) {
+    renderWelcomeView(stage);
+  } else if (gameState.phase === `playing`) {
+    renderQuestionView(stage);
+  } else {
+    renderResultsView(stage);
+  }
+  renderLadder();
+}
+
+function renderWelcomeView(stage) {
+  stopTimer();
+  clearStageEffects();
+
+  const hasSavedRun = gameState.history.length > 0 && gameState.history.length < QUESTIONS.length;
+  let savedBannerHtml = ``;
+  if (hasSavedRun || gameState.bestScore > 0) {
+    const bestLvl = gameState.highestLevelConquered > 0
+      ? `Nivel ${gameState.highestLevelConquered}`
+      : `Sin escalón aún`;
+    savedBannerHtml = `
+      <div class="saved-banner">
+        <div class="saved-banner-text">
+          <strong>Registro guardado:</strong> Mejor puntuación <strong>${gameState.bestScore.toLocaleString(`es-VE`)} pts</strong> · Máximo alcanzado: <strong>${bestLvl}</strong>
+          ${hasSavedRun ? ` · Partida en curso (${gameState.history.length}/${QUESTIONS.length} respondidas).` : ``}
+        </div>
+        ${hasSavedRun ? `<button type="button" class="btn btn-secondary" onclick="resumeSavedGame()">Continuar partida</button>` : ``}
+      </div>
+    `;
+  }
+
+  stage.innerHTML = `
+    <div class="welcome-card">
+      <div>
+        <span class="level-badge is-gold">4 Niveles · 12 Desafíos Técnicos</span>
+      </div>
+      <h2 class="welcome-title">Concurso de Estudio: El Método Contributivo y el Modelo Mandelblatt-Camacaro</h2>
+      <p class="welcome-lede">
+        Pon a prueba tu dominio de la valuación inmobiliaria bajo el Principio de Contribución, la ecuación de Mandelblatt-Camacaro, el Factor de Comercialización, la depreciación Ross-Heidecke con rescate y las simulaciones de Monte Carlo.
+      </p>
+
+      ${savedBannerHtml}
+
+      <div class="rules-grid">
+        <div class="rule-tile">
+          <span class="rule-kicker">4 Niveles Progresivos</span>
+          <p class="rule-desc">Fácil, Intermedio, Avanzado y Experto (3 preguntas por nivel). Acierta 2 de 3 para conquistar el escalón.</p>
+        </div>
+        <div class="rule-tile">
+          <span class="rule-kicker">Reloj de 20 Segundos</span>
+          <p class="rule-desc">Cada pregunta cuenta con un cronómetro circular de 20 segundos antes de cerrar la ronda.</p>
+        </div>
+        <div class="rule-tile">
+          <span class="rule-kicker">Dos Comodines</span>
+          <p class="rule-desc">Dispones de un <strong>50:50</strong> (elimina 2 opciones erróneas) y una <strong>Pista de las fuentes</strong> por partida.</p>
+        </div>
+      </div>
+
+      <div class="action-row">
+        <button type="button" class="btn btn-primary" onclick="startNewGame()">
+          Iniciar Concurso
+        </button>
+      </div>
+    </div>
+  `;
+}
+
+function renderQuestionView(stage) {
+  const q = QUESTIONS[gameState.currentIndex];
+  if (!q) {
+    gameState.phase = `results`;
+    renderResultsView(stage);
+    return;
+  }
+  const lvl = LEVELS.find((l) => l.id === q.levelId) || LEVELS[0];
+  const indexInLevel = QUESTIONS.filter((item) => item.levelId === q.levelId).findIndex((item) => item.id === q.id) + 1;
+
+  let optionsHtml = ``;
+  for (let i = 0; i < q.options.length; i++) {
+    const isEliminated = gameState.currentQuestionEliminated.indexOf(i) !== -1;
+    let stateClasses = ``;
+    if (isEliminated) stateClasses += ` is-eliminated`;
+
+    if (gameState.answeredCurrent && gameState.lastResult) {
+      if (i === q.correctIndex) {
+        stateClasses += ` is-correct`;
+      } else if (i === gameState.lastResult.selectedIndex && !gameState.lastResult.correct) {
+        stateClasses += ` is-wrong`;
+      }
+    }
+
+    const disabledAttr = (gameState.answeredCurrent || isEliminated) ? `disabled` : ``;
+    optionsHtml += `
+      <button type="button"
+              class="option-btn ${stateClasses}"
+              id="option-btn-${i}"
+              onclick="selectOption(${i})"
+              ${disabledAttr}>
+        <span class="option-key">${OPTION_LETTERS[i]}</span>
+        <span class="option-text">${formatOptionHtml(q.options[i])}</span>
+      </button>
+    `;
+  }
+
+  let hintHtml = ``;
+  if (gameState.currentHintVisible) {
+    hintHtml = `
+      <div class="hint-callout">
+        <span class="hint-title">Pista de las fuentes</span>
+        <p class="hint-body">${formatQuestionHtml(q.hint)}</p>
+      </div>
+    `;
+  }
+
+  let feedbackHtml = ``;
+  if (gameState.answeredCurrent && gameState.lastResult) {
+    const res = gameState.lastResult;
+    const verdictText = res.correct
+      ? `¡Respuesta correcta!`
+      : (res.timedOut ? `Tiempo agotado (0 s)` : `Respuesta incorrecta`);
+    const pointsText = res.correct
+      ? `+${res.pointsEarned.toLocaleString(`es-VE`)} pts`
+      : `Respuesta correcta: Opción ${OPTION_LETTERS[q.correctIndex]}`;
+
+    const isLastQuestionOfLevel = indexInLevel === 3;
+    const lvlStatus = getLevelStatus(lvl.id);
+    let levelNote = ``;
+    if (isLastQuestionOfLevel) {
+      levelNote = lvlStatus.conquered
+        ? `¡Nivel ${lvl.id} (${lvl.name}) superado! Subes un escalón en la escalera.`
+        : `Nivel ${lvl.id} finalizado (${lvlStatus.hits}/3 aciertos). Avanzas al siguiente reto.`;
+    }
+
+    const nextLabel = gameState.currentIndex + 1 < QUESTIONS.length
+      ? `Siguiente Pregunta`
+      : `Ver Resultados Finales`;
+
+    feedbackHtml = `
+      <div class="feedback-panel ${res.correct ? `is-correct` : `is-wrong`}">
+        <div class="feedback-head">
+          <span class="feedback-verdict">${verdictText}</span>
+          <span class="feedback-points">${pointsText}</span>
+        </div>
+        <p class="feedback-justification">${formatQuestionHtml(q.justification)}</p>
+        <div class="feedback-footer">
+          <span class="level-up-note">${levelNote}</span>
+          <button type="button" class="btn btn-primary" onclick="nextQuestion()">
+            ${nextLabel}
+          </button>
+        </div>
+      </div>
+    `;
+  }
+
+  const fiftyDisabled = gameState.lifelines.fiftyFiftyUsed || gameState.answeredCurrent;
+  const hintDisabled = gameState.lifelines.hintUsed || gameState.answeredCurrent || gameState.currentHintVisible;
+
+  stage.innerHTML = `
+    <div class="question-topbar">
+      <div class="level-meta">
+        <div class="badge-row">
+          <span class="level-badge is-gold">Nivel ${lvl.id} · ${lvl.name}</span>
+          <span class="level-badge">Pregunta ${indexInLevel} de 3 · Global ${gameState.currentIndex + 1}/${QUESTIONS.length}</span>
+        </div>
+        <span class="progress-caption">${lvl.subtitle} · Valor: ${lvl.pointsPerQuestion.toLocaleString(`es-VE`)} pts</span>
+      </div>
+
+      <div class="timer-wrap" id="timer-wrap" aria-label="Tiempo restante en segundos">
+        <svg class="timer-svg" viewBox="0 0 64 64" aria-hidden="true">
+          <circle class="timer-track" cx="32" cy="32" r="27"></circle>
+          <circle class="timer-ring" id="timer-ring" cx="32" cy="32" r="27"></circle>
+        </svg>
+        <span class="timer-readout" id="timer-readout">${ROUND_SECONDS}</span>
+      </div>
+    </div>
+
+    <h2 class="question-text">${formatQuestionHtml(q.prompt)}</h2>
+
+    <div class="lifelines-bar">
+      <div class="lifelines-group">
+        <button type="button"
+                class="lifeline-btn"
+                id="btn-lifeline-5050"
+                onclick="useFiftyFifty()"
+                ${fiftyDisabled ? `disabled` : ``}>
+          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+            <circle cx="12" cy="12" r="9"></circle>
+            <path d="M12 3v18"></path>
+          </svg>
+          <span>50:50</span>
+          <span class="lifeline-status">${gameState.lifelines.fiftyFiftyUsed ? `(Usado)` : `(Disponible)`}</span>
+        </button>
+        <button type="button"
+                class="lifeline-btn"
+                id="btn-lifeline-hint"
+                onclick="useSourceHint()"
+                ${hintDisabled ? `disabled` : ``}>
+          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+            <path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"></path>
+            <path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"></path>
+          </svg>
+          <span>Pista de las fuentes</span>
+          <span class="lifeline-status">${gameState.lifelines.hintUsed ? `(Usado)` : `(Disponible)`}</span>
+        </button>
+      </div>
+      <span class="progress-caption keyboard-hint">Teclas rápidas: A–D / 1–4</span>
+    </div>
+
+    ${hintHtml}
+
+    <div class="options-grid" role="group" aria-label="Opciones de respuesta">
+      ${optionsHtml}
+    </div>
+
+    ${feedbackHtml}
+  `;
+
+  if (!gameState.answeredCurrent) {
+    startTimer();
+  } else {
+    updateTimerVisual(remainingSeconds);
+  }
+}
+
+function renderResultsView(stage) {
+  stopTimer();
+  clearStageEffects();
+
+  const totalHits = gameState.history.filter((h) => h.correct).length;
+  const accuracy = Math.round((totalHits / QUESTIONS.length) * 100);
+  const highestLvl = getHighestConqueredLevelObj();
+  const levelReachedLabel = highestLvl
+    ? `Nivel ${highestLvl.id} · ${highestLvl.badgeTitle}`
+    : `En Formación (0 escalones)`;
+  const conqueredCount = getConqueredCount();
+
+  if (conqueredCount >= 3) {
+    document.body.classList.add(`stage-correct`);
+  }
+
+  let filteredItems = [];
+  for (let i = 0; i < gameState.history.length; i++) {
+    const h = gameState.history[i];
+    if (reviewFilter === `missed` && h.correct) continue;
+    if (reviewFilter === `hits` && !h.correct) continue;
+    filteredItems.push(h);
+  }
+
+  let reviewHtml = ``;
+  if (filteredItems.length === 0) {
+    reviewHtml = `
+      <div class="review-item">
+        <p class="review-just">No hay preguntas en este filtro. Selecciona «Todas» para revisar el recorrido completo.</p>
+      </div>
+    `;
+  } else {
+    for (let i = 0; i < filteredItems.length; i++) {
+      const rec = filteredItems[i];
+      const q = QUESTIONS.find((item) => item.id === rec.questionId);
+      if (!q) continue;
+      const lvl = LEVELS.find((l) => l.id === q.levelId);
+      reviewHtml += `
+        <article class="review-item ${rec.correct ? `is-hit` : `is-miss`}">
+          <div class="review-meta">
+            <span>Nivel ${lvl ? lvl.id : q.levelId} (${lvl ? lvl.name : ``}) · Pregunta ${q.id}</span>
+            <span>${rec.correct ? `Acertada (+${rec.pointsEarned} pts)` : `Fallada (0 pts)`}</span>
+          </div>
+          <p class="review-question">${formatQuestionHtml(q.prompt)}</p>
+          <p class="review-answer">Respuesta correcta (${OPTION_LETTERS[q.correctIndex]}): ${formatOptionHtml(q.options[q.correctIndex])}</p>
+          <p class="review-just">${formatQuestionHtml(q.justification)}</p>
+        </article>
+      `;
     }
   }
-  function cerrar(){ modal.classList.remove('open'); document.body.style.overflow=''; }
-  document.getElementById('abrirCap7').addEventListener('click',abrir);
-  document.getElementById('cap7Cerrar').addEventListener('click',cerrar);
-  document.getElementById('cap7Mas').addEventListener('click',()=>{zoom=Math.min(2.5,zoom+0.2);renderAll();});
-  document.getElementById('cap7Menos').addEventListener('click',()=>{zoom=Math.max(0.5,zoom-0.2);renderAll();});
-  // Disuasión: sin menú contextual, sin atajos de guardar/imprimir mientras el visor está abierto
-  modal.addEventListener('contextmenu',e=>e.preventDefault());
-  document.addEventListener('keydown',e=>{
-    if(!modal.classList.contains('open')) return;
-    if(e.key==='Escape') cerrar();
-    if((e.ctrlKey||e.metaKey)&&['s','p','u'].includes(e.key.toLowerCase())) e.preventDefault();
+
+  stage.innerHTML = `
+    <div class="results-view">
+      <div class="results-hero">
+        <div>
+          <span class="level-badge is-gold">Cierre del Concurso · Informe de Desempeño</span>
+        </div>
+        <h2 class="welcome-title">Resultados Finales del Estudio</h2>
+
+        <div class="results-stats">
+          <div class="stat-tile">
+            <span class="stat-label">Puntuación Total</span>
+            <span class="stat-value is-gold">${gameState.score.toLocaleString(`es-VE`)} pts</span>
+          </div>
+          <div class="stat-tile">
+            <span class="stat-label">Nivel Alcanzado</span>
+            <span class="stat-value is-sky">${levelReachedLabel}</span>
+          </div>
+          <div class="stat-tile">
+            <span class="stat-label">Precisión</span>
+            <span class="stat-value">${totalHits} / ${QUESTIONS.length} (${accuracy}%)</span>
+          </div>
+          <div class="stat-tile">
+            <span class="stat-label">Escalones</span>
+            <span class="stat-value">${conqueredCount} / 4 conquistados</span>
+          </div>
+        </div>
+      </div>
+
+      <div class="summary-section">
+        <div class="feedback-head">
+          <h3 class="section-heading">Resumen de Aprendizaje</h3>
+          <div class="filter-bar">
+            <button type="button" class="btn ${reviewFilter === `all` ? `btn-primary` : `btn-ghost`}" onclick="setReviewFilter('all')">
+              Todas (${gameState.history.length})
+            </button>
+            <button type="button" class="btn ${reviewFilter === `missed` ? `btn-primary` : `btn-ghost`}" onclick="setReviewFilter('missed')">
+              Por reforzar (${gameState.history.length - totalHits})
+            </button>
+            <button type="button" class="btn ${reviewFilter === `hits` ? `btn-primary` : `btn-ghost`}" onclick="setReviewFilter('hits')">
+              Acertadas (${totalHits})
+            </button>
+          </div>
+        </div>
+
+        <div class="review-list">
+          ${reviewHtml}
+        </div>
+      </div>
+
+      <div class="action-row">
+        <button type="button" class="btn btn-primary" onclick="startNewGame()">
+          Jugar de Nuevo
+        </button>
+        <button type="button" class="btn btn-secondary" onclick="exportSummaryTxt()">
+          Exportar Resumen (.txt)
+        </button>
+      </div>
+
+      <div class="source-credit">
+        Fuentes de estudio: «El Método Contributivo» (Miguel Camacaro Pérez, M.Sc.) y presentación «Método Contributivo» del cuaderno de trabajo.
+      </div>
+    </div>
+  `;
+}
+
+/* Game Actions */
+function startNewGame() {
+  stopTimer();
+  clearStageEffects();
+  gameState.phase = `playing`;
+  gameState.currentIndex = 0;
+  gameState.score = 0;
+  gameState.lifelines = { fiftyFiftyUsed: false, hintUsed: false };
+  gameState.currentQuestionEliminated = [];
+  gameState.currentHintVisible = false;
+  gameState.answeredCurrent = false;
+  gameState.lastResult = null;
+  gameState.history = [];
+  reviewFilter = `all`;
+  updateOdometer(0);
+  persistState();
+  renderStage();
+}
+
+function resumeSavedGame() {
+  clearStageEffects();
+  gameState.phase = `playing`;
+  gameState.currentIndex = Math.min(gameState.history.length, QUESTIONS.length - 1);
+  gameState.currentQuestionEliminated = [];
+  gameState.currentHintVisible = false;
+  gameState.answeredCurrent = false;
+  gameState.lastResult = null;
+  updateOdometer(gameState.score);
+  renderStage();
+}
+
+function handleHeaderReset(btn) {
+  if (!btn) return;
+  if (btn.dataset.armed !== `true`) {
+    btn.dataset.armed = `true`;
+    btn.textContent = `¿Confirmar reinicio?`;
+    return;
+  }
+  startNewGame();
+}
+
+function useFiftyFifty() {
+  if (gameState.phase !== `playing` || gameState.answeredCurrent || gameState.lifelines.fiftyFiftyUsed) return;
+  const q = QUESTIONS[gameState.currentIndex];
+  if (!q) return;
+
+  const wrongIndices = [];
+  for (let i = 0; i < q.options.length; i++) {
+    if (i !== q.correctIndex) wrongIndices.push(i);
+  }
+  // Shuffle wrong indices deterministically/randomly and pick 2
+  for (let i = wrongIndices.length - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1));
+    const tmp = wrongIndices[i];
+    wrongIndices[i] = wrongIndices[j];
+    wrongIndices[j] = tmp;
+  }
+  gameState.currentQuestionEliminated = [wrongIndices[0], wrongIndices[1]];
+  gameState.lifelines.fiftyFiftyUsed = true;
+
+  for (let k = 0; k < gameState.currentQuestionEliminated.length; k++) {
+    const idx = gameState.currentQuestionEliminated[k];
+    const optBtn = document.getElementById(`option-btn-${idx}`);
+    if (optBtn) {
+      optBtn.classList.add(`is-eliminated`);
+      optBtn.disabled = true;
+    }
+  }
+  const btn50 = document.getElementById(`btn-lifeline-5050`);
+  if (btn50) {
+    btn50.disabled = true;
+    const statusSpan = btn50.querySelector(`.lifeline-status`);
+    if (statusSpan) statusSpan.textContent = `(Usado)`;
+  }
+  persistState();
+}
+
+function useSourceHint() {
+  if (gameState.phase !== `playing` || gameState.answeredCurrent || gameState.lifelines.hintUsed) return;
+  gameState.lifelines.hintUsed = true;
+  gameState.currentHintVisible = true;
+  persistState();
+  // Re-render question without resetting timer
+  const stage = document.getElementById(`stage-panel`);
+  if (!stage) return;
+  const q = QUESTIONS[gameState.currentIndex];
+  if (!q) return;
+
+  const btnHint = document.getElementById(`btn-lifeline-hint`);
+  if (btnHint) {
+    btnHint.disabled = true;
+    const statusSpan = btnHint.querySelector(`.lifeline-status`);
+    if (statusSpan) statusSpan.textContent = `(Usado)`;
+  }
+  const lifelinesBar = stage.querySelector(`.lifelines-bar`);
+  if (lifelinesBar && !stage.querySelector(`.hint-callout`)) {
+    const hintDiv = document.createElement(`div`);
+    hintDiv.className = `hint-callout`;
+    hintDiv.innerHTML = `<span class="hint-title">Pista de las fuentes</span><p class="hint-body">${formatQuestionHtml(q.hint)}</p>`;
+    lifelinesBar.insertAdjacentElement(`afterend`, hintDiv);
+  }
+}
+
+function selectOption(optionIndex) {
+  if (gameState.phase !== `playing` || gameState.answeredCurrent) return;
+  if (gameState.currentQuestionEliminated.indexOf(optionIndex) !== -1) return;
+  finalizeAnswer(optionIndex, false);
+}
+
+function handleTimeOut() {
+  if (gameState.phase !== `playing` || gameState.answeredCurrent) return;
+  finalizeAnswer(-1, true);
+}
+
+function finalizeAnswer(selectedIndex, timedOut) {
+  stopTimer();
+  const q = QUESTIONS[gameState.currentIndex];
+  if (!q) return;
+  const lvl = LEVELS.find((l) => l.id === q.levelId) || LEVELS[0];
+
+  const isCorrect = !timedOut && selectedIndex === q.correctIndex;
+  const pointsEarned = isCorrect ? lvl.pointsPerQuestion : 0;
+
+  gameState.answeredCurrent = true;
+  gameState.score += pointsEarned;
+  gameState.lastResult = {
+    correct: isCorrect,
+    selectedIndex: selectedIndex,
+    pointsEarned: pointsEarned,
+    timedOut: timedOut
+  };
+  gameState.history.push({
+    questionId: q.id,
+    levelId: q.levelId,
+    correct: isCorrect,
+    selectedIndex: selectedIndex,
+    pointsEarned: pointsEarned,
+    timeSpent: Math.round((ROUND_SECONDS - remainingSeconds) * 10) / 10
   });
-})();
+
+  if (gameState.score > gameState.bestScore) {
+    gameState.bestScore = gameState.score;
+  }
+  const conquered = getConqueredCount();
+  if (conquered > gameState.highestLevelConquered) {
+    gameState.highestLevelConquered = conquered;
+  }
+
+  updateOdometer(gameState.score);
+  persistState();
+  renderStage();
+
+  if (isCorrect) {
+    triggerCorrectEffects();
+  } else {
+    triggerWrongEffects();
+  }
+}
+
+function nextQuestion() {
+  clearStageEffects();
+  if (gameState.currentIndex + 1 < QUESTIONS.length) {
+    gameState.currentIndex += 1;
+    gameState.currentQuestionEliminated = [];
+    gameState.currentHintVisible = false;
+    gameState.answeredCurrent = false;
+    gameState.lastResult = null;
+    persistState();
+    renderStage();
+  } else {
+    gameState.phase = `results`;
+    persistState();
+    renderStage();
+  }
+}
+
+function setReviewFilter(mode) {
+  reviewFilter = mode;
+  const stage = document.getElementById(`stage-panel`);
+  if (stage && gameState.phase === `results`) {
+    renderResultsView(stage);
+  }
+}
+
+function exportSummaryTxt() {
+  if (!window.notebookAppApi || !window.notebookAppApi.triggerFileDownload) return;
+  const totalHits = gameState.history.filter((h) => h.correct).length;
+  const highestLvl = getHighestConqueredLevelObj();
+  const lines = [
+    `RESUMEN DE ESTUDIO — EL MÉTODO CONTRIBUTIVO`,
+    `==========================================`,
+    `Puntuación final: ${gameState.score} pts`,
+    `Aciertos: ${totalHits} / ${QUESTIONS.length}`,
+    `Nivel conquistado: ${highestLvl ? `Nivel ${highestLvl.id} (${highestLvl.badgeTitle})` : `En formación`}`,
+    ``
+  ];
+  for (let i = 0; i < gameState.history.length; i++) {
+    const rec = gameState.history[i];
+    const q = QUESTIONS.find((item) => item.id === rec.questionId);
+    if (!q) continue;
+    lines.push(`[${rec.correct ? `ACIERTO` : `REPASO`}] P${q.id}: ${q.prompt}`);
+    lines.push(`  Respuesta correcta (${OPTION_LETTERS[q.correctIndex]}): ${q.options[q.correctIndex]}`);
+    lines.push(`  Justificación: ${q.justification}`);
+    lines.push(``);
+  }
+  window.notebookAppApi.triggerFileDownload({
+    content: lines.join(`\n`),
+    contentType: `text/plain`,
+    encoding: `UTF-8`,
+    filename: `resumen_metodo_contributivo.txt`
+  });
+}
+
+/* State Persistence via notebookAppApi */
+async function persistState() {
+  if (!window.notebookAppApi || typeof window.notebookAppApi.setAppState !== `function`) return;
+  try {
+    await window.notebookAppApi.setAppState({
+      score: gameState.score,
+      bestScore: gameState.bestScore,
+      highestLevelConquered: gameState.highestLevelConquered,
+      history: gameState.history,
+      lifelines: gameState.lifelines
+    });
+  } catch (e) {
+    // Graceful no-op if host rejects
+  }
+}
+
+async function initApp() {
+  initOdometer();
+
+  if (window.notebookAppApi && typeof window.notebookAppApi.getAppState === `function`) {
+    try {
+      const saved = await window.notebookAppApi.getAppState();
+      if (saved && typeof saved === `object`) {
+        if (typeof saved.bestScore === `number`) gameState.bestScore = saved.bestScore;
+        if (typeof saved.highestLevelConquered === `number`) gameState.highestLevelConquered = saved.highestLevelConquered;
+        if (Array.isArray(saved.history) && saved.history.length > 0 && saved.history.length < QUESTIONS.length) {
+          gameState.history = saved.history;
+          gameState.score = typeof saved.score === `number` ? saved.score : 0;
+          if (saved.lifelines && typeof saved.lifelines === `object`) {
+            gameState.lifelines = {
+              fiftyFiftyUsed: Boolean(saved.lifelines.fiftyFiftyUsed),
+              hintUsed: Boolean(saved.lifelines.hintUsed)
+            };
+          }
+          updateOdometer(gameState.score);
+        }
+      }
+    } catch (e) {
+      // Proceed cleanly with default state
+    }
+  }
+
+  renderStage();
+
+  document.addEventListener(`keydown`, function (ev) {
+    if (gameState.phase !== `playing`) return;
+    const key = ev.key.toLowerCase();
+    if (!gameState.answeredCurrent) {
+      if (key === `a` || key === `1`) selectOption(0);
+      else if (key === `b` || key === `2`) selectOption(1);
+      else if (key === `c` || key === `3`) selectOption(2);
+      else if (key === `d` || key === `4`) selectOption(3);
+    } else if (key === `enter`) {
+      const activeTag = document.activeElement ? document.activeElement.tagName.toLowerCase() : ``;
+      if (activeTag !== `button`) {
+        nextQuestion();
+      }
+    }
+  });
+
+  if (window.notebookAppApi && typeof window.notebookAppApi.notifyAppReady === `function`) {
+    window.notebookAppApi.notifyAppReady();
+  }
+}
+
+document.addEventListener(`DOMContentLoaded`, initApp);
 </script>
 </body>
 </html>
