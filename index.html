@@ -1,0 +1,1092 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Simulador Monte Carlo — Modelo Mandelblatt-Camacaro</title>
+<script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+<style>
+  :root {
+    --bg-color: #EFECE1;
+    --grid-color: #DCD8C9;
+    --dark-blue: #1C456B;
+    --light-blue: #B9CEDB;
+    --rust: #B8623B;
+    --text-main: #333333;
+    --border-color: #C4C0B1;
+    --white: #F9F8F4;
+    --mono: 'JetBrains Mono', 'SF Mono', 'Consolas', monospace;
+    --serif: 'Georgia', 'Times New Roman', serif;
+    --sans: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+  }
+
+  body {
+    margin: 0;
+    padding: 0;
+    color: var(--text-main);
+    background-color: var(--bg-color);
+    background-image: 
+      linear-gradient(var(--grid-color) 1px, transparent 1px),
+      linear-gradient(90deg, var(--grid-color) 1px, transparent 1px);
+    background-size: 20px 20px;
+    font-family: var(--sans);
+  }
+
+  .wrap { max-width: 1400px; margin: 0 auto; padding: 20px; }
+
+  /* TOP BAR - ACCIÓN IMPRIMIR */
+  .top-actions {
+    display: flex;
+    justify-content: flex-end;
+    margin-bottom: 10px;
+  }
+
+  .action-btn {
+    padding: 8px 16px; font-family: var(--sans); font-size: 0.85rem; font-weight: bold;
+    border-radius: 4px; text-decoration: none; cursor: pointer; border: 1px solid var(--border-color);
+    display: inline-flex; align-items: center; gap: 8px; transition: all 0.2s;
+  }
+  .print-btn { background: var(--white); color: var(--dark-blue); }
+  .print-btn:hover { background: #e0e0e0; }
+
+  /* HEADER ESTRUCTURADO TIPO GRID (4 COLUMNAS) */
+  header { 
+    display: grid;
+    grid-template-columns: auto 1fr auto auto;
+    gap: 30px;
+    margin-bottom: 30px; 
+    align-items: center;
+  }
+  
+  .header-left img { height: 110px; object-fit: contain; }
+
+  .header-center { text-align: center; display: flex; flex-direction: column; align-items: center; gap: 12px; }
+  .header-center h1 { font-family: var(--serif); color: var(--dark-blue); font-size: 2.1rem; margin: 0; font-weight: normal; }
+  .header-center p { font-family: var(--serif); max-width: 850px; margin: 0 auto; line-height: 1.5; color: #555; }
+  .donate-btn { background: #0070ba; color: #fff; border-color: #005ea6; padding: 10px 20px; font-size: 0.95rem; }
+  .donate-btn:hover { background: #005ea6; }
+
+  .header-book { text-align: center; }
+  .book-cover { height: 130px; box-shadow: 2px 2px 6px rgba(0,0,0,0.2); border-radius: 2px; background: #fff;}
+  .book-tag {
+    margin-top: 8px; font-family: var(--mono); font-size: 0.7rem;
+    border: 1px solid var(--border-color); padding: 4px 6px;
+    color: #555; background: var(--white);
+  }
+
+  .header-right img { height: 110px; }
+
+  @media (max-width: 1024px) { 
+    header { grid-template-columns: 1fr; text-align: center; gap: 20px; }
+    .header-left img, .header-right img { margin: 0 auto; height: 90px;}
+    .layout { grid-template-columns: 1fr; } 
+  }
+
+  /* LAYOUT Y PANELES */
+  .layout { display: grid; grid-template-columns: minmax(480px, 36%) 1fr; gap: 20px; align-items: start; }
+
+  .panel { background: var(--white); border: 1px solid var(--border-color); box-shadow: 2px 2px 5px rgba(0,0,0,0.05); }
+  .panel-header {
+    background: var(--dark-blue); color: #fff; padding: 10px 15px;
+    font-family: var(--mono); font-size: 0.8rem; letter-spacing: 1px;
+    display: flex; justify-content: space-between;
+  }
+  .panel-body { padding: 15px; }
+
+  fieldset { border: 1px solid var(--border-color); padding: 10px; margin: 0 0 15px 0; background: #FAF9F6; }
+  fieldset legend {
+    font-family: var(--mono); font-size: 0.65rem; color: #666;
+    background: var(--bg-color); padding: 2px 6px; border: 1px solid var(--border-color);
+  }
+
+  .grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+  .grid-3 { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
+  .grid-3 input[data-num] { font-size: 0.78rem; padding: 6px 4px; }
+  .grid-3-dist { display: grid; grid-template-columns: 1fr; gap: 5px; margin-bottom: 8px;}
+  
+  label { display: block; font-family: var(--sans); font-size: 0.75rem; color: #444; margin-bottom: 4px; }
+  input[type="number"], input[data-num], select {
+    width: 100%; padding: 6px; border: 1px solid #ccc;
+    font-family: var(--mono); font-size: 0.85rem; box-sizing: border-box;
+  }
+  select { background-color: #fff; border-color: var(--dark-blue); color: var(--dark-blue); font-weight: bold;}
+
+  .note { font-size: 0.65rem; color: #666; margin-top: 8px; line-height: 1.4; }
+  
+  .run-btn {
+    width: 100%; background: var(--rust); color: #fff; border: none; padding: 15px;
+    font-family: var(--mono); font-size: 0.9rem; font-weight: bold; cursor: pointer;
+    margin-top: 10px; box-shadow: 2px 2px 0px rgba(0,0,0,0.1); transition: background 0.2s;
+  }
+  .run-btn:hover { background: #A05230; }
+
+  .base-case-box {
+    border: 1px solid var(--border-color); padding: 12px; font-family: var(--serif);
+    font-size: 0.9rem; background: #fff; margin-bottom: 20px; line-height: 1.5;
+  }
+  
+  .tabs-container {
+    display: flex; justify-content: space-between; align-items: flex-end;
+    border-bottom: 1px solid var(--dark-blue); margin-bottom: 20px;
+  }
+  .tabs { display: flex; }
+  .tab { padding: 10px 20px; font-family: var(--serif); font-size: 1rem; cursor: pointer; color: #666; }
+  .tab.active { color: var(--dark-blue); font-weight: bold; border-bottom: 3px solid var(--dark-blue); margin-bottom: -1px; }
+
+  .stats-header { display: grid; grid-template-columns: repeat(6, 1fr); border-bottom: 1px solid var(--border-color); padding-bottom: 10px; margin-bottom: 20px; }
+  .stat-col { text-align: left; }
+  .stat-col .label { font-family: var(--mono); font-size: 0.65rem; color: #666; }
+  .stat-col .value { font-family: var(--mono); font-size: 1.1rem; color: var(--text-main); margin-top: 5px; font-weight: bold;}
+
+  .section-title { font-family: var(--serif); font-size: 1.2rem; color: var(--dark-blue); margin: 30px 0 10px 0; border-bottom: 1px solid var(--border-color); padding-bottom: 5px; }
+  .sub-title { font-family: var(--serif); font-size: 1rem; color: var(--dark-blue); margin: 22px 0 4px 0; font-weight: bold; }
+  .section-desc { font-size: 0.8rem; color: #666; margin-bottom: 15px; line-height: 1.5; }
+
+  table.data-table, table.stats-table { width: 100%; border-collapse: collapse; font-family: var(--sans); font-size: 0.85rem; margin-bottom: 30px; background: #fff; }
+  table.data-table th { background: var(--dark-blue); color: #fff; text-align: left; padding: 8px 12px; font-family: var(--mono); font-weight: normal; font-size: 0.75rem; }
+  table.data-table td, table.stats-table td { border: 1px solid var(--border-color); padding: 8px 12px; font-family: var(--mono); }
+  table.stats-table td:first-child { background: var(--bg-color); width: 40%; color: #555; font-family: var(--sans); }
+  table.stats-table td:last-child { font-weight: bold; }
+
+  .chart-box { background: #fff; border: 1px solid var(--border-color); padding: 15px; margin-bottom: 20px; }
+  #resultados-ui { display: none; }
+  #empty-state { text-align: center; padding: 60px 20px; color: #666; font-family: var(--mono); font-size: 0.85rem; }
+
+  /* ESTILOS PARA IMPRESIÓN */
+  @media print {
+    body { background: #fff; }
+    .top-actions, .donate-btn, .header-book { display: none !important; }
+    .layout { display: block; }
+    .layout > .panel:first-child { display: none; } 
+    .layout > .panel:last-child { border: none; box-shadow: none; }
+    .chart-box { break-inside: avoid; }
+  }
+
+  /* VISOR DEL CAPÍTULO (solo lectura) */
+  #cap7Modal { display:none; position:fixed; inset:0; z-index:9999; background:rgba(20,28,40,.92); flex-direction:column; }
+  #cap7Modal.open { display:flex; }
+  #cap7Bar { display:flex; align-items:center; gap:10px; padding:8px 14px; background:var(--dark-blue); color:#fff; font-family:var(--mono); font-size:.8rem; }
+  #cap7Bar .sp { flex:1; }
+  #cap7Bar button { background:#fff; color:var(--dark-blue); border:none; padding:5px 12px; font-family:var(--mono); font-weight:bold; cursor:pointer; }
+  #cap7Pages { flex:1; overflow:auto; padding:16px 0; text-align:center; -webkit-user-select:none; user-select:none; }
+  #cap7Pages canvas { display:block; margin:0 auto 14px auto; background:#fff; box-shadow:0 2px 10px rgba(0,0,0,.5); max-width:none; -webkit-user-drag:none; }
+  #cap7Msg { color:#fff; font-family:var(--sans); padding:30px; }
+  @media print { #cap7Modal { display:none !important; } }
+</style>
+</head>
+<body>
+
+<div class="wrap">
+  
+  <header>
+    <div class="header-left">
+      <img src="LogoMCE.png" alt="Miguel Camacaro Ediciones">
+    </div>
+    
+    <div class="header-center">
+      <h1>Modelo Mandelblatt-Camacaro/Simulador Monte Carlo</h1>
+      <p>Enfoque probabilístico del Método Contributivo. Transforma el cálculo determinístico en una distribución de frecuencias, con intervalos de confianza y análisis de sensibilidad ceteris paribus.</p>
+      <a href="https://paypal.me/spilimcurso" target="_blank" rel="noopener noreferrer" class="action-btn donate-btn">☕ Aporte / Donación</a>
+    </div>
+
+    <!-- IMAGEN DEL LIBRO (ESTÁTICA) -->
+    <div class="header-book">
+      <img src="Contributivo.png" alt="Portada Método Contributivo" class="book-cover">
+      <a class="book-tag" href="#" id="abrirCap7" title="Leer el Capítulo 7" style="display:inline-block;text-decoration:none;color:inherit;cursor:pointer">CAP. 7 - SIMULACIÓN DE ESCENARIOS</a>
+    </div>
+
+    <div class="header-right">
+      <img src="Valuador Inteligente.png" alt="Valuador Inteligente">
+    </div>
+  </header>
+
+  <div class="layout">
+    <!-- COLUMNA IZQUIERDA: PARÁMETROS -->
+    <div class="panel">
+      <div class="panel-header"><span>PARÁMETROS DEL MODELO</span></div>
+      <div class="panel-body">
+        <div class="note" style="margin:0 0 12px 0;">Al cambiar el valor <b>Más prob.</b> de una variable, el mínimo y el máximo se calculan automáticamente (−10 % / +10 %; en años, al entero más próximo). Puede modificarlos después.</div>
+        
+        <fieldset>
+          <legend>DATOS FIJOS</legend>
+          <div class="grid-2" style="margin-bottom:10px;">
+            <div><label>Área Construcción Ac (m²)</label><input type="text" inputmode="decimal" data-num id="v_Ac" value="950" autocomplete="off"></div>
+            <div><label>Área Terreno At (m²)</label><input type="text" inputmode="decimal" data-num id="v_At" value="2750" autocomplete="off"></div>
+          </div>
+          <div class="grid-2">
+            <div><label>Factor Rescate Fr (adim)</label><input type="text" inputmode="decimal" data-num data-plain="1" id="v_Fr" value="0.90" autocomplete="off"></div>
+          </div>
+        </fieldset>
+
+        <fieldset>
+          <legend>CUC - COSTO UNITARIO DE CONSTRUCCIÓN</legend>
+          <div class="grid-3-dist">
+            <select id="dist_Cuc">
+              <option value="fija">Fija (Determinista)</option>
+              <option value="triangular" selected>Triangular</option>
+              <option value="uniforme">Uniforme</option>
+              <option value="normal">Normal</option>
+              <option value="betapert">Beta PERT</option>
+            </select>
+          </div>
+          <div class="grid-3">
+            <div><label>Mínimo</label><input type="text" inputmode="decimal" data-num id="min_Cuc" value="75000" autocomplete="off"></div>
+            <div><label>Más prob.</label><input type="text" inputmode="decimal" data-num id="base_Cuc" value="85030.91" autocomplete="off"></div>
+            <div><label>Máximo</label><input type="text" inputmode="decimal" data-num id="max_Cuc" value="95000" autocomplete="off"></div>
+          </div>
+        </fieldset>
+
+        <fieldset>
+          <legend>FC - FACTOR DE COMERCIALIZACIÓN</legend>
+          <div class="grid-3-dist">
+            <select id="dist_Fc">
+              <option value="fija">Fija</option>
+              <option value="triangular" selected>Triangular</option>
+              <option value="uniforme">Uniforme</option>
+              <option value="normal">Normal</option>
+              <option value="betapert">Beta PERT</option>
+            </select>
+          </div>
+          <div class="grid-3">
+            <div><label>Mínimo</label><input type="text" inputmode="decimal" data-num data-plain="1" id="min_Fc" value="1.25" autocomplete="off"></div>
+            <div><label>Más prob.</label><input type="text" inputmode="decimal" data-num data-plain="1" id="base_Fc" value="1.35" autocomplete="off"></div>
+            <div><label>Máximo</label><input type="text" inputmode="decimal" data-num data-plain="1" id="max_Fc" value="1.45" autocomplete="off"></div>
+          </div>
+        </fieldset>
+
+        <fieldset>
+          <legend>Ct - CONTRIBUCIÓN DEL VALOR TIERRA</legend>
+          <div class="grid-3-dist">
+            <select id="dist_Ct">
+              <option value="fija">Fija</option>
+              <option value="triangular" selected>Triangular</option>
+              <option value="uniforme">Uniforme</option>
+              <option value="normal">Normal</option>
+              <option value="betapert">Beta PERT</option>
+            </select>
+          </div>
+          <div class="grid-3">
+            <div><label>Mínimo</label><input type="text" inputmode="decimal" data-num data-plain="1" id="min_Ct" value="0.2750" autocomplete="off"></div>
+            <div><label>Más prob.</label><input type="text" inputmode="decimal" data-num data-plain="1" id="base_Ct" value="0.2967" autocomplete="off"></div>
+            <div><label>Máximo</label><input type="text" inputmode="decimal" data-num data-plain="1" id="max_Ct" value="0.3250" autocomplete="off"></div>
+          </div>
+        </fieldset>
+
+        <fieldset>
+          <legend>ea - EDAD APARENTE (años)</legend>
+          <div class="grid-3-dist">
+            <select id="dist_ea">
+              <option value="fija">Fija</option>
+              <option value="triangular">Triangular</option>
+              <option value="uniforme">Uniforme</option>
+              <option value="normal">Normal</option>
+              <option value="betapert" selected>Beta PERT</option>
+            </select>
+          </div>
+          <div class="grid-3">
+            <div><label>Mínimo</label><input type="text" inputmode="decimal" data-num data-plain="1" id="min_ea" value="15" autocomplete="off"></div>
+            <div><label>Más prob.</label><input type="text" inputmode="decimal" data-num data-plain="1" id="base_ea" value="16" autocomplete="off"></div>
+            <div><label>Máximo</label><input type="text" inputmode="decimal" data-num data-plain="1" id="max_ea" value="17" autocomplete="off"></div>
+          </div>
+        </fieldset>
+
+        <fieldset>
+          <legend>vu - VIDA ÚTIL (años)</legend>
+          <div class="grid-3-dist">
+            <select id="dist_vu">
+              <option value="fija">Fija</option>
+              <option value="triangular">Triangular</option>
+              <option value="uniforme">Uniforme</option>
+              <option value="normal">Normal</option>
+              <option value="betapert" selected>Beta PERT</option>
+            </select>
+          </div>
+          <div class="grid-3">
+            <div><label>Mínimo</label><input type="text" inputmode="decimal" data-num data-plain="1" id="min_vu" value="40" autocomplete="off"></div>
+            <div><label>Más prob.</label><input type="text" inputmode="decimal" data-num data-plain="1" id="base_vu" value="50" autocomplete="off"></div>
+            <div><label>Máximo</label><input type="text" inputmode="decimal" data-num data-plain="1" id="max_vu" value="60" autocomplete="off"></div>
+          </div>
+        </fieldset>
+
+        <fieldset>
+          <legend>CH - FACTOR HEIDECKE (adim)</legend>
+          <div class="grid-3-dist">
+            <select id="dist_CH">
+              <option value="fija">Fija</option>
+              <option value="triangular">Triangular</option>
+              <option value="uniforme" selected>Uniforme</option>
+              <option value="normal">Normal</option>
+              <option value="betapert">Beta PERT</option>
+            </select>
+          </div>
+          <div class="grid-3">
+            <div><label>Mínimo</label><input type="text" inputmode="decimal" data-num data-plain="1" id="min_CH" value="0.02" autocomplete="off"></div>
+            <div><label>Base / Prob.</label><input type="text" inputmode="decimal" data-num data-plain="1" id="base_CH" value="0.03" autocomplete="off"></div> 
+            <div><label>Máximo</label><input type="text" inputmode="decimal" data-num data-plain="1" id="max_CH" value="0.10" autocomplete="off"></div>
+          </div>
+          <div class="note">δ (depreciación) se calcula con el criterio Ross-Heidecke: δ = (1 − α)·CH + α, donde α = ½·(ea/vu + ea²/vu²).</div>
+        </fieldset>
+
+        <fieldset>
+          <legend>Vme - VALOR DE MÁQUINAS Y EQUIPOS (UM)</legend>
+          <div><label>Valor Determinista (UM)</label><input type="text" inputmode="decimal" data-num id="base_Vme" value="0" autocomplete="off"></div>
+          <div class="note">Nota: Por rigor metodológico, si este monto excede el 10% del costo nuevo de construcción (Vcn), el modelo lo limitará automáticamente a dicho tope para evitar distorsiones en el valor del inmueble.</div>
+        </fieldset>
+
+        <fieldset>
+          <legend>SIMULACIÓN</legend>
+          <div class="grid-2">
+            <div>
+              <label>N° de pruebas</label>
+              <select id="n_pruebas">
+                <option value="1000">1.000</option>
+                <option value="10000">10.000</option>
+                <option value="100000" selected>100.000</option>
+              </select>
+            </div>
+            <div>
+              <label>Nivel de confianza</label>
+              <select id="n_confianza">
+                <option value="0.80" selected>80%</option>
+                <option value="0.90">90%</option>
+                <option value="0.95">95%</option>
+              </select>
+            </div>
+          </div>
+        </fieldset>
+
+        <button class="run-btn" onclick="ejecutarSimulacion()">EJECUTAR SIMULACIÓN</button>
+
+      </div>
+    </div>
+
+    <!-- LADO DERECHO: MENSAJE INICIAL (visible hasta la primera simulación) -->
+    <div class="panel" id="empty-state">
+      Configure los parámetros a la izquierda y haga clic en "Ejecutar Simulación".
+    </div>
+
+    <!-- LADO DERECHO: RESULTADOS -->
+    <div class="panel" id="resultados-ui">
+      <div class="panel-header">
+        <span>RESULTADOS DE LA SIMULACIÓN</span>
+        <span id="txt-npruebas">100.000 pruebas</span>
+      </div>
+      <div class="panel-body">
+        
+        <div class="base-case-box">
+          <strong>Caso base (determinístico):</strong> Vi = <span id="txt-vi-base">0</span> UM - Vut = <span id="txt-vut-base">0</span> UM/m² — ambos valores deterministas quedan contenidos dentro de los intervalos probabilísticos generados por la simulación.
+        </div>
+
+        <div class="tabs-container">
+          <div class="tabs">
+            <div class="tab active">Valor del Inmueble (Vi)</div>
+          </div>
+          <button onclick="window.print()" class="action-btn print-btn">🖨️ Imprimir Reporte</button>
+        </div>
+
+        <div class="stats-header">
+          <div class="stat-col"><div class="label">MEDIA</div><div class="value" id="h_media">0</div></div>
+          <div class="stat-col"><div class="label">MEDIANA</div><div class="value" id="h_mediana">0</div></div>
+          <div class="stat-col"><div class="label">DESV. ESTÁNDAR</div><div class="value" id="h_std">0</div></div>
+          <div class="stat-col"><div class="label">COEF. VARIACIÓN</div><div class="value" id="h_cv">0%</div></div>
+          <div class="stat-col"><div class="label">MÍNIMO</div><div class="value" id="h_min">0</div></div>
+          <div class="stat-col"><div class="label">MÁXIMO</div><div class="value" id="h_max">0</div></div>
+        </div>
+
+        <div class="chart-box"><canvas id="histograma" height="100"></canvas></div>
+
+        <div class="section-title">Intervalo de confianza al <span id="txt-conf-title">80%</span></div>
+        <div class="section-desc">Rango de valores donde se espera, con el nivel de certeza elegido, que se ubique el valor del inmueble.</div>
+        
+        <table class="data-table">
+          <thead><tr><th>Mínimo</th><th>Media</th><th>Máximo</th><th>C.V.</th></tr></thead>
+          <tbody><tr><td id="t_min">0</td><td id="t_med">0</td><td id="t_max">0</td><td id="t_cv">0%</td></tr></tbody>
+        </table>
+
+        <div class="section-title">Análisis de sensibilidad — Tornado</div>
+
+        <div class="sub-title">A. Rango declarado de cada variable</div>
+        <div class="section-desc">Variación porcentual de Vi cuando cada variable recorre, por sí sola, el <span id="txt-conf-sens">80%</span> central de su propia distribución (del percentil inferior al superior), con las demás en su valor más probable. <strong>Este gráfico cambia al modificar mínimos, máximos, valor más probable o tipo de distribución.</strong> Una variable con distribución Fija no produce barra.</div>
+        <div class="chart-box"><canvas id="tornadoRango" height="100"></canvas></div>
+
+        <div class="sub-title">B. Contribución a la varianza</div>
+        <div class="section-desc">Peso de cada variable en la dispersión del resultado, calculado con la correlación de rangos (Spearman) entre cada entrada y Vi sobre todas las pruebas simuladas. Los porcentajes suman 100% en valor absoluto; el signo indica si al subir la variable sube (+) o baja (−) el valor del inmueble.</div>
+        <div class="chart-box"><canvas id="tornadoVar" height="100"></canvas></div>
+
+        <div class="sub-title">C. Ceteris paribus ±10%</div>
+        <div class="section-desc">Efecto sobre Vi de mover cada variable un 10% por debajo y un 10% por encima de su valor más probable, manteniendo las demás constantes. Es una medida de elasticidad local: depende únicamente de los valores más probables, no de los rangos ni de las distribuciones.</div>
+        <div class="chart-box"><canvas id="tornado10" height="100"></canvas></div>
+
+        <div class="section-title">Estadísticas — valores de previsión</div>
+        <table class="stats-table">
+          <tbody>
+            <tr><td>Pruebas</td><td id="s_pruebas">100.000</td></tr>
+            <tr><td>Caso base</td><td id="s_base">0</td></tr>
+            <tr><td>Media</td><td id="s_media">0</td></tr>
+            <tr><td>Mediana</td><td id="s_mediana">0</td></tr>
+            <tr><td>Desviación estándar</td><td id="s_std">0</td></tr>
+            <tr><td>Varianza</td><td id="s_var">0</td></tr>
+            <tr><td>Asimetría</td><td id="s_sesgo">0</td></tr>
+            <tr><td>Curtosis</td><td id="s_curtosis">0</td></tr>
+            <tr><td>Coeficiente de variación</td><td id="s_cv">0%</td></tr>
+            <tr><td>Mínimo</td><td id="s_min">0</td></tr>
+            <tr><td>Máximo</td><td id="s_max">0</td></tr>
+            <tr><td>Ancho de rango</td><td id="s_rango">0</td></tr>
+          </tbody>
+        </table>
+
+      </div>
+    </div>
+  </div>
+</div>
+
+<script>
+    let histogramaChart = null;
+    let tornadoRangoChart = null;
+    let tornadoVarChart = null;
+    let tornado10Chart = null;
+
+    // --- ENTRADAS: puntos de miles, coma decimal y precisión completa (data-raw) ---
+    function parseNum(el){
+        const v=(el.value||'').trim().replace(/\s/g,'');
+        if(!v) return 0;
+        let t;
+        if(v.includes(',')) t=v.replace(/\./g,'').replace(',','.');
+        else if(el.dataset.plain==='1') t=v;
+        else t=/^\d{1,3}(\.\d{3})+$/.test(v)?v.replace(/\./g,''):v;
+        const x=parseFloat(t); return Number.isFinite(x)?x:0;
+    }
+    const fmtIn=x=>new Intl.NumberFormat('de-DE',{minimumFractionDigits:2,maximumFractionDigits:10}).format(x);
+    function readNum(id){const el=document.getElementById(id);const x=Number(el.dataset.raw);return Number.isFinite(x)?x:0;}
+    document.querySelectorAll('input[data-num]').forEach(el=>{
+        el.dataset.raw=String(parseNum(el));
+        el.value=fmtIn(Number(el.dataset.raw));
+        el.addEventListener('focus',()=>{el.value=String(el.dataset.raw).replace('.',',');el.select();});
+        el.addEventListener('input',()=>{el.dataset.raw=String(parseNum(el));});
+        el.addEventListener('blur',()=>{el.value=fmtIn(Number(el.dataset.raw));});
+    });
+
+    // --- VALORES VISIBLES EN LOS GRÁFICOS ---
+    const pluginValores={
+        id:'valores',
+        afterDatasetsDraw(chart,args,opts){
+            if(!opts||!opts.fmt) return;
+            const {ctx,chartArea}=chart, horiz=chart.options.indexAxis==='y';
+            ctx.save(); ctx.font="bold 11px 'JetBrains Mono',Consolas,monospace"; ctx.textBaseline='middle';
+            chart.data.datasets.forEach((ds,di)=>{
+                const meta=chart.getDatasetMeta(di); if(meta.hidden) return;
+                const step=(!horiz&&meta.data.length&&meta.data[0].width>0)?Math.max(1,Math.ceil(34/meta.data[0].width)):1;
+                meta.data.forEach((bar,i)=>{
+                    const raw=ds.data[i]; if(raw===null||raw===undefined) return;
+                    const put=(txt,x,y,al)=>{
+                        const w=ctx.measureText(txt).width;
+                        let ax=x, a=al, col='#222';
+                        if(a==='left'&&x+w>chart.width-2){a='right';ax=x-8;col='#fff';}
+                        if(a==='right'&&ax-w<2){a='left';ax=x+8;col='#fff';}
+                        ctx.fillStyle=col; ctx.textAlign=a; ctx.fillText(txt,ax,y);
+                    };
+                    if(horiz){
+                        if(Array.isArray(raw)){
+                            const lo=Math.min(bar.x,bar.base), hi=Math.max(bar.x,bar.base);
+                            put(opts.fmt(raw[0],i,di),lo-4,bar.y,'right');
+                            put(opts.fmt(raw[1],i,di),hi+4,bar.y,'left');
+                        }else{
+                            put(opts.fmt(raw,i,di),raw>=0?bar.x+4:bar.x-4,bar.y,raw>=0?'left':'right');
+                        }
+                    }else if(raw>0 && i%step===0){
+                        ctx.fillStyle='#222'; ctx.textAlign='center'; ctx.textBaseline='bottom';
+                        ctx.fillText(opts.fmt(raw,i,di),bar.x,bar.y-3); ctx.textBaseline='middle';
+                    }
+                });
+            });
+            ctx.restore();
+        }
+    };
+    Chart.register(pluginValores);
+
+    // --- RANGO POR DEFECTO: ±10 % al cambiar el valor "Más prob." (el usuario puede modificarlo después) ---
+    const AUTO_ENTEROS = ['ea', 'vu'];                 // años: entero más próximo (13,5 → 14; 16,5 → 17; 14,4 → 14)
+    const AUTO_DEC = { Cuc: 2, Fc: 4, Ct: 4, CH: 4 };  // resto de variables: decimales conservados
+    function setNum(id, x) { const el = document.getElementById(id); el.dataset.raw = String(x); el.value = fmtIn(x); }
+    function autoRango(id) {
+        const b = readNum('base_' + id);
+        const f = Math.pow(10, AUTO_DEC[id] || 0);
+        const r = x => AUTO_ENTEROS.includes(id) ? Math.round(x + 1e-9) : Math.round(x * f + 1e-9) / f;
+        const lo = r(b * 0.9), hi = r(b * 1.1);
+        setNum('min_' + id, Math.min(lo, hi));
+        setNum('max_' + id, Math.max(lo, hi));
+    }
+    ['Cuc', 'Fc', 'Ct', 'ea', 'vu', 'CH'].forEach(id => {
+        document.getElementById('base_' + id).addEventListener('change', () => autoRango(id));
+    });
+
+    const fNum = (num, decimals = 2) => new Intl.NumberFormat('de-DE', { minimumFractionDigits: decimals, maximumFractionDigits: decimals }).format(num);
+
+    // Clasificación (curtosis en exceso, normal = 0). Tolerancia ±0,10 para considerar la forma normal/simétrica.
+    const TOL_FORMA = 0.10;
+    const tipoAsimetria = a => Math.abs(a) < TOL_FORMA ? 'Simetría' : (a < 0 ? 'Asimetría negativa' : 'Asimetría positiva');
+    const tipoCurtosis  = k => Math.abs(k) < TOL_FORMA ? 'Mesocúrtica' : (k < 0 ? 'Platicúrtica' : 'Leptocúrtica');
+
+    const VARS = ['Cuc', 'Fc', 'Ct', 'ea', 'vu', 'CH'];
+    const ETIQUETAS = {
+        Cuc: 'Cuc: Costo unitario constr.',
+        Fc:  'Fc: Factor comercialización',
+        Ct:  'Ct: Contribución tierra',
+        ea:  'ea: Edad aparente',
+        vu:  'vu: Vida útil',
+        CH:  'CH: Factor Heidecke'
+    };
+
+    // --- GENERADORES ESTOCÁSTICOS ---
+    function randUniform(min, max) { return Math.random() * (max - min) + min; }
+
+    function randNormal(mean, std) {
+        let u = 1 - Math.random(); 
+        let v = Math.random();
+        let z = Math.sqrt(-2.0 * Math.log(u)) * Math.cos(2.0 * Math.PI * v);
+        return z * std + mean;
+    }
+
+    // Normal truncada a [min, max] (con σ = (max-min)/6 casi no altera la forma,
+    // pero evita valores absurdos como una vida útil negativa)
+    function randNormalTruncada(mean, std, min, max) {
+        if (std <= 0) return mean;
+        for (let i = 0; i < 50; i++) {
+            const x = randNormal(mean, std);
+            if (x >= min && x <= max) return x;
+        }
+        return Math.min(max, Math.max(min, mean));
+    }
+
+    function randTriangular(min, max, mode) {
+        if (max <= min) return min;
+        let u = Math.random();
+        let c = (mode - min) / (max - min);
+        if (u <= c) return min + Math.sqrt(u * (max - min) * (mode - min));
+        return max - Math.sqrt((1 - u) * (max - min) * (max - mode));
+    }
+
+    // Algoritmo de Johnk para Distribución Beta
+    function randBeta(alpha, beta) {
+      let u, v, w, x, y;
+      do {
+        u = Math.random(); v = Math.random();
+        x = Math.pow(u, 1 / alpha); y = Math.pow(v, 1 / beta);
+        w = x + y;
+      } while (w > 1 || w === 0);
+      return x / w;
+    }
+
+    function randBetaPert(min, max, mode) {
+      if (min === max) return min;
+      let a = 1 + 4 * ((mode - min) / (max - min));
+      let b = 1 + 4 * ((max - mode) / (max - min));
+      let betaSample = randBeta(a, b);
+      return min + betaSample * (max - min);
+    }
+
+    const getV = (id) => {
+        return {
+            dist: document.getElementById('dist_'+id).value,
+            min: readNum('min_'+id),
+            base: readNum('base_'+id),
+            max: readNum('max_'+id)
+        };
+    };
+
+    function getValorVar(p) {
+        if (p.dist === 'fija') return p.base;
+        if (p.dist === 'uniforme') return randUniform(p.min, p.max);
+        if (p.dist === 'triangular') return randTriangular(p.min, p.max, p.base);
+        if (p.dist === 'normal') {
+            let std = (p.max - p.min) / 6;
+            return randNormalTruncada(p.base, std, p.min, p.max);
+        }
+        if (p.dist === 'betapert') return randBetaPert(p.min, p.max, p.base);
+        return p.base;
+    }
+
+    // Devuelve un mensaje de error (string) o null si todo está correcto
+    function validarParametros(params) {
+        for (const k of VARS) {
+            const p = params[k];
+            if (p.dist === 'fija') {
+                if (isNaN(p.base)) return `Introduzca un valor válido en "Más prob." de ${ETIQUETAS[k]}.`;
+                continue;
+            }
+            if (isNaN(p.min) || isNaN(p.base) || isNaN(p.max)) return `Complete mínimo, más probable y máximo de ${ETIQUETAS[k]}.`;
+            if (p.min > p.max) return `En ${ETIQUETAS[k]} el mínimo no puede ser mayor que el máximo.`;
+            if ((p.dist === 'triangular' || p.dist === 'betapert') && (p.base < p.min || p.base > p.max)) {
+                return `En ${ETIQUETAS[k]} el valor más probable debe estar entre el mínimo y el máximo.`;
+            }
+        }
+        return null;
+    }
+
+    // --- EVALUACIÓN MODELO CENTRAL CON RESTRICCIÓN DE MAQUINARIA ---
+    function calcularVi(Cuc, Fc, Ct, ea, vu, CH, Ac, VmeInput, Fr) {
+        let Vcn = Ac * Cuc;
+        
+        // Límite del 10% para la maquinaria y equipos
+        let Vme = Math.min(VmeInput, Vcn * 0.10);
+        
+        // Ross-Heidecke: α = ½·(ea/vu + (ea/vu)²)   (Ec. 3.7)
+        //                δ = (1 − α)·c + α, con c = CH  (Ec. 3.6)
+        let def = ea / vu;
+        let alfa = 0.5 * (def + Math.pow(def, 2));
+        let D = Math.min(1, Math.max(0, (1 - alfa) * CH + alfa)); 
+        let num = (Vcn * (1 - (D * Fr)) + Vme) * Fc;
+        let den = 1 - (Ct * Fc);
+        return den > 0 ? num / den : 0;
+    }
+
+    // --- UTILIDADES ESTADÍSTICAS PARA LA SENSIBILIDAD ---
+    function percentil(ordenado, p) {
+        const i = Math.min(ordenado.length - 1, Math.max(0, Math.floor(ordenado.length * p)));
+        return ordenado[i];
+    }
+
+    function rangos(arr) {
+        const n = arr.length;
+        const idx = new Uint32Array(n);
+        for (let i = 0; i < n; i++) idx[i] = i;
+        idx.sort((a, b) => arr[a] - arr[b]);
+        const r = new Float64Array(n);
+        for (let i = 0; i < n; i++) r[idx[i]] = i;
+        return r;
+    }
+
+    function pearson(x, y) {
+        const n = x.length;
+        let mx = 0, my = 0;
+        for (let i = 0; i < n; i++) { mx += x[i]; my += y[i]; }
+        mx /= n; my /= n;
+        let sxy = 0, sxx = 0, syy = 0;
+        for (let i = 0; i < n; i++) {
+            const dx = x[i] - mx, dy = y[i] - my;
+            sxy += dx * dy; sxx += dx * dx; syy += dy * dy;
+        }
+        return (sxx > 0 && syy > 0) ? sxy / Math.sqrt(sxx * syy) : 0;
+    }
+
+    function ejecutarSimulacion() {
+        try {
+            const iteraciones = parseInt(document.getElementById('n_pruebas').value);
+            const confNivel = parseFloat(document.getElementById('n_confianza').value);
+            
+            const Ac = readNum('v_Ac');
+            const At = readNum('v_At');
+            const Fr = readNum('v_Fr');
+            const VmeBase = readNum('base_Vme');
+
+            const params = {};
+            VARS.forEach(k => params[k] = getV(k));
+
+            const errorParam = validarParametros(params);
+            if (errorParam) { alert(errorParam); return; }
+
+            if (params.Ct.base * params.Fc.base >= 1) {
+                alert("Error: El producto de los valores base de Ct y Fc debe ser estrictamente menor a 1.");
+                return;
+            }
+
+            const base = {};
+            VARS.forEach(k => base[k] = params[k].base);
+
+            const viDe = (o) => (o.Ct * o.Fc < 1)
+                ? calcularVi(o.Cuc, o.Fc, o.Ct, o.ea, o.vu, o.CH, Ac, VmeBase, Fr)
+                : NaN;
+
+            const viBase = viDe(base);
+            const vutBase = (viBase * base.Ct) / At;
+
+            // Se conservan las muestras de entrada y salida (sin ordenar) para el análisis de sensibilidad
+            const muestras = {};
+            VARS.forEach(k => muestras[k] = new Float64Array(iteraciones));
+            const salidas = new Float64Array(iteraciones);
+            let sum = 0;
+
+            for (let i = 0; i < iteraciones; i++) {
+                let s;
+                let validSample = false;
+                let attempts = 0;
+                
+                do {
+                    s = {};
+                    VARS.forEach(k => s[k] = getValorVar(params[k]));
+                    
+                    attempts++;
+                    if (attempts > 500) {
+                        alert("Los rangos de Ct y Fc generan combinaciones donde Ct*Fc >= 1 constantemente. Ajuste los parámetros.");
+                        return;
+                    }
+                    if ((s.Ct * s.Fc) < 1) validSample = true;
+                } while (!validSample);
+
+                const val = calcularVi(s.Cuc, s.Fc, s.Ct, s.ea, s.vu, s.CH, Ac, VmeBase, Fr);
+                VARS.forEach(k => muestras[k][i] = s[k]);
+                salidas[i] = val;
+                sum += val;
+            }
+
+            const resultados = salidas.slice().sort();
+            let media = sum / iteraciones;
+            let mediana = resultados[Math.floor(iteraciones / 2)];
+            let min = resultados[0];
+            let max = resultados[iteraciones - 1];
+            let rango = max - min;
+
+            let sumSq = 0, sumCu3 = 0, sumCu4 = 0;
+            for (let i = 0; i < iteraciones; i++) {
+                let diff = resultados[i] - media;
+                sumSq += diff * diff;
+            }
+            let varianza = sumSq / (iteraciones - 1);
+            let std = Math.sqrt(varianza);
+            let cv = media !== 0 ? (std / media) * 100 : 0;
+
+            let sesgo = 0, curtosis = 0;
+            if (std > 0) {
+                for (let i = 0; i < iteraciones; i++) {
+                    let z = (resultados[i] - media) / std;
+                    sumCu3 += Math.pow(z, 3);
+                    sumCu4 += Math.pow(z, 4);
+                }
+                sesgo = (iteraciones / ((iteraciones - 1) * (iteraciones - 2))) * sumCu3;
+                curtosis = (sumCu4 / iteraciones) - 3;
+            }
+
+            let alpha = (1 - confNivel) / 2;
+            let pMin = percentil(resultados, alpha);
+            let pMax = percentil(resultados, 1 - alpha);
+
+            document.getElementById('empty-state').style.display = 'none';
+            document.getElementById('resultados-ui').style.display = 'block';
+            
+            document.getElementById('txt-npruebas').innerText = fNum(iteraciones, 0) + " pruebas";
+            document.getElementById('txt-vi-base').innerText = fNum(viBase);
+            document.getElementById('txt-vut-base').innerText = fNum(vutBase);
+
+            document.getElementById('h_media').innerText = fNum(media, 1);
+            document.getElementById('h_mediana').innerText = fNum(mediana, 1);
+            document.getElementById('h_std').innerText = fNum(std, 2);
+            document.getElementById('h_cv').innerText = fNum(cv, 2) + '%';
+            document.getElementById('h_min').innerText = fNum(min, 2);
+            document.getElementById('h_max').innerText = fNum(max, 2);
+
+            document.getElementById('txt-conf-title').innerText = Math.round(confNivel * 100) + '%';
+            document.getElementById('txt-conf-sens').innerText = Math.round(confNivel * 100) + '%';
+            document.getElementById('t_min').innerText = fNum(pMin);
+            document.getElementById('t_med').innerText = fNum(media);
+            document.getElementById('t_max').innerText = fNum(pMax);
+            document.getElementById('t_cv').innerText = fNum(cv, 2) + '%';
+
+            document.getElementById('s_pruebas').innerText = fNum(iteraciones, 0);
+            document.getElementById('s_base').innerText = fNum(viBase);
+            document.getElementById('s_media').innerText = fNum(media);
+            document.getElementById('s_mediana').innerText = fNum(mediana);
+            document.getElementById('s_std').innerText = fNum(std);
+            document.getElementById('s_var').innerText = fNum(varianza);
+            document.getElementById('s_sesgo').innerText = fNum(sesgo, 4) + ' — ' + tipoAsimetria(sesgo);
+            document.getElementById('s_curtosis').innerText = fNum(curtosis, 2) + ' — ' + tipoCurtosis(curtosis);
+            document.getElementById('s_cv').innerText = fNum(cv, 2) + '%';
+            document.getElementById('s_min').innerText = fNum(min);
+            document.getElementById('s_max').innerText = fNum(max);
+            document.getElementById('s_rango').innerText = fNum(rango);
+
+            crearHistograma(resultados, min, max, pMin, pMax, media);
+
+            // ---------- SENSIBILIDAD ----------
+            const dPct = (v) => (isNaN(v) || viBase <= 0) ? 0 : ((v - viBase) / viBase) * 100;
+
+            // C. Ceteris paribus ±10% (bilateral, solo depende de los valores base)
+            const sens10 = VARS.map(k => ({
+                nombre: ETIQUETAS[k],
+                menos: dPct(viDe({ ...base, [k]: base[k] * 0.90 })),
+                mas:   dPct(viDe({ ...base, [k]: base[k] * 1.10 }))
+            }));
+            sens10.sort((a, b) => Math.max(Math.abs(b.menos), Math.abs(b.mas)) - Math.max(Math.abs(a.menos), Math.abs(a.mas)));
+
+            // A. Recorrido de cada variable por su propio rango declarado (percentiles de su distribución)
+            const sensRango = VARS.map(k => {
+                const orden = muestras[k].slice().sort();
+                const qLo = percentil(orden, alpha);
+                const qHi = percentil(orden, 1 - alpha);
+                const pLo = dPct(viDe({ ...base, [k]: qLo }));
+                const pHi = dPct(viDe({ ...base, [k]: qHi }));
+                return { nombre: ETIQUETAS[k], qLo, qHi, pLo, pHi, ancho: Math.abs(pHi - pLo) };
+            });
+            sensRango.sort((a, b) => b.ancho - a.ancho);
+
+            // B. Contribución a la varianza (correlación de rangos de Spearman)
+            const rSalida = rangos(salidas);
+            const corr = VARS.map(k => {
+                const orden0 = muestras[k];
+                let constante = true;
+                for (let i = 1; i < orden0.length; i++) { if (orden0[i] !== orden0[0]) { constante = false; break; } }
+                const r = constante ? 0 : pearson(rangos(muestras[k]), rSalida);
+                return { nombre: ETIQUETAS[k], r };
+            });
+            const sumaR2 = corr.reduce((a, c) => a + c.r * c.r, 0);
+            const contrib = corr.map(c => ({
+                nombre: c.nombre,
+                r: c.r,
+                pct: sumaR2 > 0 ? Math.sign(c.r) * (c.r * c.r / sumaR2) * 100 : 0
+            }));
+            contrib.sort((a, b) => Math.abs(b.pct) - Math.abs(a.pct));
+
+            crearTornadoRango(sensRango);
+            crearTornadoVar(contrib);
+            crearTornado10(sens10);
+            
+        } catch (error) {
+            console.error(error);
+            alert("Ha ocurrido un error en la simulación. Verifique que los campos tengan valores correctos.");
+        }
+    }
+
+    function crearHistograma(data, min, max, pMin, pMax, media) {
+        if(histogramaChart) histogramaChart.destroy();
+        const bins = 50;
+        let width = (max - min) / bins;
+        if (!(width > 0)) width = 1; // todas las variables fijas: un solo valor
+        let freq = new Array(bins).fill(0);
+        let labels = [];
+        let bgColors = [];
+
+        for(let i=0; i<data.length; i++){
+            let idx = Math.floor((data[i] - min) / width);
+            if(idx >= bins) idx = bins - 1;
+            freq[idx]++;
+        }
+        
+        for(let i=0; i<bins; i++){
+            let binCenter = min + (i * width) + (width / 2);
+            labels.push(fNum(min + (i*width), 0));
+            
+            if (binCenter >= pMin && binCenter <= pMax) {
+                bgColors.push('#1C456B'); 
+            } else {
+                bgColors.push('#B9CEDB'); 
+            }
+        }
+
+        const pluginLineaMedia = {
+            id: 'pluginLineaMedia',
+            afterDraw: (chart) => {
+                const ctx = chart.ctx;
+                const xAxis = chart.scales.x;
+                const yAxis = chart.scales.y;
+                const porcentajeMedia = max > min ? (media - min) / (max - min) : 0.5;
+                const posMedia = xAxis.left + (porcentajeMedia * xAxis.width);
+
+                ctx.save();
+                ctx.beginPath();
+                ctx.setLineDash([4, 4]);
+                ctx.moveTo(posMedia, yAxis.top);
+                ctx.lineTo(posMedia, yAxis.bottom);
+                ctx.lineWidth = 1.5;
+                ctx.strokeStyle = '#333333';
+                ctx.stroke();
+                ctx.restore();
+            }
+        };
+
+        const ctx = document.getElementById('histograma').getContext('2d');
+        histogramaChart = new Chart(ctx, {
+            type: 'bar',
+            data: {
+                labels: labels,
+                datasets: [{
+                    label: 'Frecuencia',
+                    data: freq,
+                    backgroundColor: bgColors,
+                    barPercentage: 1.0,
+                    categoryPercentage: 0.95
+                }]
+            },
+            plugins: [pluginLineaMedia],
+            options: {
+                responsive: true,
+                plugins: {
+                    legend: {display: false},
+                    valores: { fmt: v => fNum(v, 0) },
+                    title: { display: true, text: 'Distribución del Valor del Inmueble (UM)', align: 'start', font: {family: "'Segoe UI', sans-serif", weight: 'normal'}, color: '#666' }
+                },
+                scales: {
+                    x: { ticks: {maxTicksLimit: 6, font: {family: "monospace", size: 10}} },
+                    y: { ticks: {maxTicksLimit: 5, font: {family: "monospace", size: 10}} }
+                }
+            }
+        });
+    }
+
+    const escalaPct = (titulo) => ({
+        grace: '15%',
+        title: { display: true, text: titulo, font: {family: "'Segoe UI', sans-serif", size: 11} },
+        ticks: { callback: function(v){ return v + '%'; }, font: {family: "monospace", size: 10} }
+    });
+    const escalaEtiquetas = { ticks: { font: {family: "'Segoe UI', sans-serif", size: 11} }, grid: { display: false } };
+
+    // A. Barras flotantes: de Vi(percentil inferior) a Vi(percentil superior)
+    function crearTornadoRango(items) {
+        if (tornadoRangoChart) tornadoRangoChart.destroy();
+        const ctx = document.getElementById('tornadoRango').getContext('2d');
+        tornadoRangoChart = new Chart(ctx, {
+            type: 'bar',
+            data: {
+                labels: items.map(x => x.nombre),
+                datasets: [{
+                    data: items.map(x => [Math.min(x.pLo, x.pHi), Math.max(x.pLo, x.pHi)]),
+                    backgroundColor: '#1C456B',
+                    minBarLength: 2
+                }]
+            },
+            options: {
+                indexAxis: 'y',
+                responsive: true,
+                plugins: {
+                    legend: { display: false },
+                    valores: { fmt: v => fNum(v, 2) + '%' },
+                    tooltip: { callbacks: { label: function(c) {
+                        const it = items[c.dataIndex];
+                        return [
+                            'Variable: ' + fNum(it.qLo, 4) + ' → ' + fNum(it.qHi, 4),
+                            'Efecto en Vi: ' + fNum(it.pLo, 2) + '% → ' + fNum(it.pHi, 2) + '%'
+                        ];
+                    } } }
+                },
+                scales: { x: escalaPct('Variación de Vi respecto al caso base (%)'), y: escalaEtiquetas }
+            }
+        });
+    }
+
+    // B. Contribución a la varianza con signo
+    function crearTornadoVar(items) {
+        if (tornadoVarChart) tornadoVarChart.destroy();
+        const ctx = document.getElementById('tornadoVar').getContext('2d');
+        tornadoVarChart = new Chart(ctx, {
+            type: 'bar',
+            data: {
+                labels: items.map(x => x.nombre),
+                datasets: [{
+                    data: items.map(x => x.pct),
+                    backgroundColor: items.map(x => x.pct >= 0 ? '#1C456B' : '#B8623B'),
+                    minBarLength: 2
+                }]
+            },
+            options: {
+                indexAxis: 'y',
+                responsive: true,
+                plugins: {
+                    legend: { display: false },
+                    valores: { fmt: v => fNum(v, 1) + '%' },
+                    tooltip: { callbacks: { label: function(c) {
+                        const it = items[c.dataIndex];
+                        return ['Contribución: ' + fNum(it.pct, 1) + '%', 'Correlación de rangos: ' + fNum(it.r, 3)];
+                    } } }
+                },
+                scales: { x: escalaPct('Contribución a la varianza de Vi (%)'), y: escalaEtiquetas }
+            }
+        });
+    }
+
+    // C. Ceteris paribus ±10% (bilateral)
+    function crearTornado10(items) {
+        if (tornado10Chart) tornado10Chart.destroy();
+        const ctx = document.getElementById('tornado10').getContext('2d');
+        tornado10Chart = new Chart(ctx, {
+            type: 'bar',
+            data: {
+                labels: items.map(x => x.nombre),
+                datasets: [
+                    { label: 'Variable −10%', data: items.map(x => x.menos), backgroundColor: '#B8623B', grouped: false, barPercentage: 0.7 },
+                    { label: 'Variable +10%', data: items.map(x => x.mas),   backgroundColor: '#1C456B', grouped: false, barPercentage: 0.7 }
+                ]
+            },
+            options: {
+                indexAxis: 'y',
+                responsive: true,
+                plugins: {
+                    legend: { display: true, position: 'bottom' },
+                    valores: { fmt: v => fNum(v, 2) + '%' },
+                    tooltip: { callbacks: { label: function(c) { return c.dataset.label + ': ' + fNum(c.raw, 2) + '% en Vi'; } } }
+                },
+                scales: { x: escalaPct('Variación de Vi respecto al caso base (%)'), y: escalaEtiquetas }
+            }
+        });
+    }
+</script>
+
+<div id="cap7Modal" role="dialog" aria-label="Capítulo 7">
+  <div id="cap7Bar">
+    <span>CAPÍTULO 7 · SIMULACIÓN DE ESCENARIOS</span><span class="sp"></span>
+    <span id="cap7Info"></span>
+    <button id="cap7Menos" title="Reducir">−</button><button id="cap7Mas" title="Ampliar">+</button>
+    <button id="cap7Cerrar">Cerrar ✕</button>
+  </div>
+  <div id="cap7Pages"><div id="cap7Msg">Cargando capítulo…</div></div>
+</div>
+<script>
+(function(){
+  const PDF_URL='Capitulo_7.pdf';
+  const PDFJS='https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js';
+  const WORKER='https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';
+  const modal=document.getElementById('cap7Modal'), box=document.getElementById('cap7Pages'), info=document.getElementById('cap7Info');
+  let pdf=null, zoom=1, token=0;
+
+  function loadLib(){
+    return new Promise((ok,fail)=>{
+      if(window.pdfjsLib) return ok();
+      const sc=document.createElement('script'); sc.src=PDFJS; sc.onload=ok; sc.onerror=()=>fail(new Error('pdfjs'));
+      document.head.appendChild(sc);
+    });
+  }
+  async function renderAll(){
+    if(!pdf) return;
+    const my=++token;
+    box.innerHTML='';
+    const w=Math.min(box.clientWidth-24, 1000)*zoom, dpr=window.devicePixelRatio||1;
+    for(let i=1;i<=pdf.numPages;i++){
+      if(my!==token) return;
+      const page=await pdf.getPage(i);
+      const base=page.getViewport({scale:1});
+      const vp=page.getViewport({scale:(w/base.width)*dpr});
+      const cv=document.createElement('canvas');
+      cv.width=vp.width; cv.height=vp.height; cv.style.width=(vp.width/dpr)+'px'; cv.style.height=(vp.height/dpr)+'px';
+      cv.draggable=false; box.appendChild(cv);
+      await page.render({canvasContext:cv.getContext('2d'),viewport:vp}).promise;
+      info.textContent=pdf.numPages+' páginas';
+    }
+  }
+  async function abrir(e){
+    e.preventDefault();
+    modal.classList.add('open'); document.body.style.overflow='hidden';
+    if(pdf){ return; }
+    box.innerHTML='<div id="cap7Msg">Cargando capítulo…</div>';
+    try{
+      await loadLib();
+      pdfjsLib.GlobalWorkerOptions.workerSrc=WORKER;
+      const r=await fetch(PDF_URL); if(!r.ok) throw new Error('HTTP '+r.status);
+      pdf=await pdfjsLib.getDocument({data:await r.arrayBuffer()}).promise;
+      renderAll();
+    }catch(err){
+      box.innerHTML='<div id="cap7Msg">No se pudo cargar el capítulo ('+err.message+'). Verifique que el archivo '+PDF_URL+' esté en el repositorio.</div>';
+    }
+  }
+  function cerrar(){ modal.classList.remove('open'); document.body.style.overflow=''; }
+  document.getElementById('abrirCap7').addEventListener('click',abrir);
+  document.getElementById('cap7Cerrar').addEventListener('click',cerrar);
+  document.getElementById('cap7Mas').addEventListener('click',()=>{zoom=Math.min(2.5,zoom+0.2);renderAll();});
+  document.getElementById('cap7Menos').addEventListener('click',()=>{zoom=Math.max(0.5,zoom-0.2);renderAll();});
+  // Disuasión: sin menú contextual, sin atajos de guardar/imprimir mientras el visor está abierto
+  modal.addEventListener('contextmenu',e=>e.preventDefault());
+  document.addEventListener('keydown',e=>{
+    if(!modal.classList.contains('open')) return;
+    if(e.key==='Escape') cerrar();
+    if((e.ctrlKey||e.metaKey)&&['s','p','u'].includes(e.key.toLowerCase())) e.preventDefault();
+  });
+})();
+</script>
+</body>
+</html>
